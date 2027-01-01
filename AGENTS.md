@@ -1,4 +1,4 @@
-# Project Rules: Arrival-First GPS Dark-Fantasy Deckbuilder
+# Project Rules: Flex of the Bloodline
 
 ## 1. Core Concept & Non-Negotiables
 - **Genre:** Single-player, arrival-based GPS tactical deckbuilder (*Slay the Spire* combat) with generational permadeath (*Rogue Legacy* bloodlines).

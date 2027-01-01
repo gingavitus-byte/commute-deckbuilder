@@ -1,7 +1,7 @@
 {
-  "name": "Commute Deckbuilder — Combat Sandbox",
-  "short_name": "Nambour Clash",
-  "description": "1980s retro sword-and-sorcery tactical deckbuilder — Phase 1 Combat Sandbox.",
+  "name": "Flex of the Bloodline",
+  "short_name": "Flex Bloodline",
+  "description": "An 80s Venice Beach bodybuilding deckbuilder where real-world arrivals trigger tactical street brawls against fantasy overlords—using only your fists, dirty moves, and whatever isn't bolted down.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
