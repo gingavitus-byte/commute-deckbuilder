@@ -27,6 +27,7 @@ import {
   resolveEnemyAction,
   startNextPlayerTurn,
 } from './combat.js';
+import { describeBrawlerLook, renderBrawlerSVG } from './portrait.js';
 
 const INTENT_ICONS = {
   attack: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -107,6 +108,7 @@ const dom = {
 
   energyOrb: document.getElementById('energy-orb'),
   energyValue: document.getElementById('energy-value'),
+  heroHudPortrait: document.getElementById('hero-hud-portrait'),
   playerHpTrack: document.querySelector('.player-hp-track'),
   playerHpFill: document.getElementById('player-hp-fill'),
   playerHpTrail: document.getElementById('player-hp-trail'),
@@ -305,6 +307,13 @@ function renderTopBloodline() {
     .join('');
   dom.goldBadge.textContent = `${bloodline.gold}G`;
   dom.playerHeroTag.textContent = hero.name.split(' ')[0];
+  if (dom.heroHudPortrait && hero.look) {
+    dom.heroHudPortrait.innerHTML = renderBrawlerSVG(hero.look, 'bust');
+    dom.heroHudPortrait.setAttribute(
+      'aria-label',
+      `${hero.name} (${describeBrawlerLook(hero.look)})`
+    );
+  }
 }
 
 function renderEnemy() {
@@ -635,15 +644,25 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
       .join('');
 
     card.innerHTML = `
-      <div class="heir-card-top">
-        <div class="heir-identity">
-          <span class="heir-name">${heir.name}</span>
-          <span class="heir-class">${heir.className}</span>
+      <div class="heir-card-layout">
+        <div class="heir-portrait-col">
+          <div class="heir-portrait-frame">
+            ${renderBrawlerSVG(heir.look, 'full')}
+          </div>
+          <span class="heir-look-tag">${describeBrawlerLook(heir.look)}</span>
         </div>
-        <span class="heir-hp-badge">♥ ${heir.maxHp} HP</span>
+        <div class="heir-info-col">
+          <div class="heir-card-top">
+            <div class="heir-identity">
+              <span class="heir-name">${heir.name}</span>
+              <span class="heir-class">${heir.className}</span>
+            </div>
+            <span class="heir-hp-badge">♥ ${heir.maxHp}</span>
+          </div>
+          <div class="heir-traits-wrap">${traitsMarkup}</div>
+          <div class="heir-select-cta">SELECT HEIR →</div>
+        </div>
       </div>
-      <div class="heir-traits-wrap">${traitsMarkup}</div>
-      <div class="heir-select-cta">SELECT HEIR →</div>
     `;
 
     card.addEventListener('click', () => {
@@ -700,11 +719,17 @@ function openBloodlineModal() {
 
   dom.bloodlineContent.innerHTML = `
     <div class="ledger-section">
-      <div class="ledger-hero-head">
-        <span>${hero.name} · Gen ${toRoman(hero.generation)}</span>
-        <span class="ledger-gold">💰 ${bloodline.gold}G</span>
+      <div class="ledger-hero-banner">
+        <div class="ledger-portrait-frame">${renderBrawlerSVG(hero.look, 'full')}</div>
+        <div class="ledger-hero-meta">
+          <div class="ledger-hero-head">
+            <span>${hero.name}</span>
+            <span class="ledger-gold">💰 ${bloodline.gold}G</span>
+          </div>
+          <div class="ledger-sub">Gen ${toRoman(hero.generation)} · ${hero.className} · ${hero.maxHp} HP</div>
+          <div class="ledger-look-caption">${describeBrawlerLook(hero.look)}</div>
+        </div>
       </div>
-      <div class="ledger-sub">${hero.className} · Max HP ${hero.maxHp}</div>
       ${traitHtml}
     </div>
     <div class="ledger-section">
@@ -1100,6 +1125,10 @@ dom.rematchBtn.addEventListener('click', () => {
 
 dom.resetBtn.addEventListener('click', startNewBattle);
 dom.bloodlineBtn.addEventListener('click', openBloodlineModal);
+dom.heroHudPortrait.addEventListener('click', (e) => {
+  e.stopPropagation();
+  openBloodlineModal();
+});
 
 dom.muteBtn.addEventListener('click', () => {
   sfx.toggleMute();

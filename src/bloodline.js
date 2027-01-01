@@ -1,4 +1,6 @@
-// Phase 2: Generational Bloodlines, 10 Chaotic Rogue Legacy Traits, Heirlooms & Nemesis Memory
+// Phase 2: Generational Bloodlines, 10 Chaotic Rogue Legacy Traits, 80s Bodybuilding Looks & Nemesis Memory
+
+import { rollBrawlerLook } from './portrait.js';
 
 const STORAGE_KEY = 'commute_deckbuilder_bloodline_v2';
 
@@ -85,10 +87,14 @@ export const BRAWLER_CLASSES = [
   { id: 'street_scrapper', name: 'Street Scrapper', baseHp: 58, note: 'Dirty tricks & fast feet.' },
 ];
 
-const FIRST_NAMES = [
-  'Rocky', 'Sheila', 'Bazza', 'Marge', 'Dazza', 'Roxy', 'Bruce', 'Trixie',
-  'Kev', 'Barb', 'Sledge', 'Vinnie', 'Kylie', 'Tank', 'Chaz', 'Brenda',
-  'Spike', 'Shazza', 'Rip', 'Mona',
+const MALE_NAMES = [
+  'Dirk', 'Sledge', 'Butch', 'Kip', 'Rocky', 'Bazza',
+  'Dazza', 'Bruce', 'Vinnie', 'Tank', 'Chaz', 'Rip', 'Brick',
+];
+
+const FEMALE_NAMES = [
+  'Barb', 'Tanya', 'Roxanne', 'Brenda', 'Sheila', 'Marge',
+  'Roxy', 'Trixie', 'Kylie', 'Shazza', 'Mona', 'Vicki',
 ];
 
 const FAMILY_NAME = 'McBrawl';
@@ -123,10 +129,8 @@ function pickRandom(arr) {
 }
 
 export function generateHeirCandidates(generation, varekKilledPrevGen = false) {
-  // Shuffle all 10 traits so the 3 heirs display distinct, exciting trait combinations
   const pool = [...ALL_TRAIT_IDS].sort(() => Math.random() - 0.5);
 
-  // If Varek killed the previous gen, guarantee Sore Loser appears on one heir so players can take revenge!
   if (varekKilledPrevGen) {
     const slIdx = pool.indexOf('sore_loser');
     if (slIdx > 2) {
@@ -134,19 +138,27 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false) {
     }
   }
 
+  // Always mix both male and female 80s bodybuilding brawlers with 3 distinct tops & neon accents
+  const genders = Math.random() < 0.5
+    ? ['male', 'female', 'male']
+    : ['female', 'male', 'female'];
+  const shuffledTops = ['fishnet', 'stringer', 'cutoff', 'leotard'].sort(() => Math.random() - 0.5);
+  const shuffledAccents = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5);
+
   const usedNames = new Set();
   const candidates = [];
   let cursor = 0;
 
   for (let i = 0; i < 3; i += 1) {
-    let first = pickRandom(FIRST_NAMES);
+    const gender = genders[i];
+    const namePool = gender === 'female' ? FEMALE_NAMES : MALE_NAMES;
+    let first = pickRandom(namePool);
     while (usedNames.has(first)) {
-      first = pickRandom(FIRST_NAMES);
+      first = pickRandom(namePool);
     }
     usedNames.add(first);
 
     const brawlerClass = BRAWLER_CLASSES[i % BRAWLER_CLASSES.length];
-    // Give 1–2 traits per heir (heir 0 gets 1 trait, heir 1 gets 2 traits, heir 2 gets 2 traits)
     const traitCount = i === 0 ? 1 : 2;
     const traits = [];
     for (let t = 0; t < traitCount; t += 1) {
@@ -157,6 +169,12 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false) {
     const hero = {
       id: `hero_g${generation}_${Date.now()}_${i}`,
       name: `${first} ${FAMILY_NAME}`,
+      gender,
+      look: rollBrawlerLook(gender, {
+        topStyle: shuffledTops[i],
+        accentIndex: shuffledAccents[i],
+        headgear: i % 2 === 0 ? 'sweatband' : 'bandana',
+      }),
       generation,
       classId: brawlerClass.id,
       className: brawlerClass.name,
@@ -173,9 +191,13 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false) {
 
 function createInitialBloodline() {
   const starterTrait = pickRandom(ALL_TRAIT_IDS);
+  const gender = Math.random() < 0.5 ? 'male' : 'female';
+  const first = gender === 'female' ? 'Roxanne' : 'Dirk';
   const hero = {
     id: `hero_g1_${Date.now()}`,
-    name: `Rocky ${FAMILY_NAME}`,
+    name: `${first} ${FAMILY_NAME}`,
+    gender,
+    look: rollBrawlerLook(gender),
     generation: 1,
     classId: 'alley_pugilist',
     className: 'Alley Pugilist',
@@ -213,10 +235,17 @@ export function loadBloodline() {
       saveBloodline(fresh);
       return fresh;
     }
-    // Filter out any legacy/invalid trait IDs just in case
     parsed.currentHero.traits = parsed.currentHero.traits.filter((id) => Boolean(HEIR_TRAITS[id]));
     if (parsed.currentHero.traits.length === 0) {
       parsed.currentHero.traits = [pickRandom(ALL_TRAIT_IDS)];
+    }
+    if (!parsed.currentHero.look) {
+      const inferredGender = FEMALE_NAMES.some((n) => parsed.currentHero.name.startsWith(n))
+        ? 'female'
+        : 'male';
+      parsed.currentHero.gender = inferredGender;
+      parsed.currentHero.look = rollBrawlerLook(inferredGender);
+      saveBloodline(parsed);
     }
     parsed.currentHero.maxHp = getHeroMaxHp(parsed.currentHero);
     return parsed;

@@ -17,6 +17,13 @@
 - **Visual Style:** 1980s Retro Sword-and-Sorcery Saturday Morning Cartoon (inspired by classic 80s barbarian fantasy animation, strictly original characters and designs).
 - **Palette:** Sunset violet and deep indigo skies (`#241938` to `#4a2545`), warm amber horizon (`#e88b3a`), riveted antique bronze/gold UI frames (`#c99b3b`), crimson HP/intent (`#c93636`), and glowing arcane cyan energy crystals (`#3ec5e8`).
 - **Typography:** Bold, heroic chiseled serif headers paired with crisp, high-contrast comic/sans body text on warm parchment card plates.
+- **Hero Visual Identity (1980s Golden-Era Bodybuilding Street Brawlers):**
+  - All playable Heirs (both male and female) are hyper-muscular 1980s gym/aerobics street brawlers rendered in bold-outline Saturday Morning Cartoon style.
+  - Procedural mix-and-match Heir visuals include:
+    - *Hair/Head:* Feathered blonde mullets, big 80s permed/crimped hair, thick power-mustaches, white sweatbands, and neon bandanas.
+    - *Tops:* Black fishnet crop tops, cut-off gym tanks, yellow/blue stringer singlets, and neon 80s leotards.
+    - *Bottoms & Accessories:* Red/black dolphin shorts with white trim, thick leather lifting belts, striped wristbands, bright scrunched neon legwarmers, striped tube socks, and high-top sneakers.
+    - *Weapons:* Strictly taped fists and improvised street props (folding chair, traffic cone, milk crate, shopping trolley). Never bladed weapons.
 - **Enemy Tone:** Comedic, larger-than-life fantasy misfits (e.g., drunk tavern dwarves, three goblins in a trenchcoat, overly dramatic toll bandits, and ridiculously pompous Suburb Overlords) whose telegraphed Enemy Intents are funny and tied to Poise-break counterplay.
 - **Tactile Juice:** Cards must fan cleanly at the bottom of the screen, lift on hover/touch, and trigger visual feedback (hit-flash, floating damage numbers, subtle screen shake on Poise Break). No generic flat Bootstrap/Material UI cards.
 
