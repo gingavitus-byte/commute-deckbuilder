@@ -1,5 +1,12 @@
-// 14-Card 80s Street Brawler Starter Deck + 5 Signature Dirty Moves + Status Card
+// 14-Card 80s Street Brawler Starter Deck + 5 Signature Dirty Moves + Status/Junk Cards
 // Hand-to-hand martial arts/boxing, improvised street props, and Signature Dirty Moves (ZERO bladed weapons)
+
+function renderDmg(base, { enemyBroken = false, attackBonus = 0 } = {}) {
+  const boostedBase = base + attackBonus;
+  const dmg = enemyBroken ? Math.round(boostedBase * 1.5) : boostedBase;
+  const cls = enemyBroken || attackBonus > 0 ? 'val-boost' : 'val-dmg';
+  return `<strong class="${cls}">${dmg}</strong>`;
+}
 
 export const CARD_DEFINITIONS = {
   one_two_jab: {
@@ -23,10 +30,8 @@ export const CARD_DEFINITIONS = {
       <path d="M36 12L41 9M38 19L43 19M36 26L41 29" stroke-width="2"/>
       <path d="M7 20H11M6 26H10" stroke-width="1.8" opacity="0.75"/>
     </svg>`,
-    describe({ enemyBroken }) {
-      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
-      const cls = enemyBroken ? 'val-boost' : 'val-dmg';
-      return `Deal <strong class="${cls}">${dmg}</strong> dmg.`;
+    describe(ctx) {
+      return `Deal ${renderDmg(this.damage, ctx)} dmg.`;
     },
   },
 
@@ -51,10 +56,10 @@ export const CARD_DEFINITIONS = {
       <path d="M33 23L38 38"/>
       <path d="M35 12L41 9M37 18L42 17" stroke-width="1.8" opacity="0.8"/>
     </svg>`,
-    describe({ enemyBroken }) {
-      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
-      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
-      return `Deal <strong class="${dmgCls}">${dmg}</strong> dmg.<br>Break <strong class="val-poise">${this.poiseBreak}</strong> Poise. <span class="kw-exhaust">Exhaust</span>`;
+    describe(ctx) {
+      const poise = this.poiseBreak + (ctx.turn1PoiseBonus || 0);
+      const poiseCls = ctx.turn1PoiseBonus ? 'val-boost' : 'val-poise';
+      return `Deal ${renderDmg(this.damage, ctx)} dmg.<br>Break <strong class="${poiseCls}">${poise}</strong> Poise. <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 
@@ -103,8 +108,10 @@ export const CARD_DEFINITIONS = {
       <path d="M19 34H37" stroke-width="1.8" opacity="0.7" stroke-dasharray="3 3"/>
       <path d="M37 12L41 10M39 16L43 16" stroke-width="1.8"/>
     </svg>`,
-    describe() {
-      return `Gain <strong class="val-block">${this.block}</strong> Block.<br>If hit: punch <strong class="val-dmg">${this.counterDamage}</strong> &amp; <strong class="val-poise">${this.counterPoise}</strong> Poise.`;
+    describe(ctx) {
+      const cDmg = this.counterDamage + (ctx.attackBonus || 0);
+      const dmgCls = ctx.attackBonus > 0 ? 'val-boost' : 'val-dmg';
+      return `Gain <strong class="val-block">${this.block}</strong> Block.<br>If hit: punch <strong class="${dmgCls}">${cDmg}</strong> &amp; <strong class="val-poise">${this.counterPoise}</strong> Poise.`;
     },
   },
 
@@ -129,12 +136,11 @@ export const CARD_DEFINITIONS = {
       <circle cx="33" cy="35" r="3" fill="currentColor"/>
       <path d="M6 21H10M5 26H11" stroke-width="2"/>
     </svg>`,
-    describe({ enemyBroken, enemyAttacking }) {
-      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
-      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
-      const activePoise = enemyAttacking && !enemyBroken ? this.poiseBreakAttacking : this.poiseBreak;
-      const poiseCls = enemyAttacking && !enemyBroken ? 'val-boost' : 'val-poise';
-      return `Deal <strong class="${dmgCls}">${dmg}</strong> dmg. Break <strong class="${poiseCls}">${activePoise}</strong> Poise${enemyAttacking && !enemyBroken ? '!' : ' (3 if atk)'}. <span class="kw-exhaust">Exhaust</span>`;
+    describe(ctx) {
+      const basePoise = ctx.enemyAttacking && !ctx.enemyBroken ? this.poiseBreakAttacking : this.poiseBreak;
+      const activePoise = basePoise + (ctx.turn1PoiseBonus || 0);
+      const poiseCls = (ctx.enemyAttacking && !ctx.enemyBroken) || ctx.turn1PoiseBonus ? 'val-boost' : 'val-poise';
+      return `Deal ${renderDmg(this.damage, ctx)} dmg. Break <strong class="${poiseCls}">${activePoise}</strong> Poise${ctx.enemyAttacking && !ctx.enemyBroken ? '!' : ' (3 if atk)'}. <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 
@@ -186,11 +192,9 @@ export const CARD_DEFINITIONS = {
       <circle cx="38" cy="24" r="5" stroke-dasharray="3 2"/>
       <path d="M38 14V16M38 32V34M44 24H46" stroke-width="2"/>
     </svg>`,
-    describe({ enemyBroken, enemyBuffing }) {
-      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
-      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
-      const buffCls = enemyBuffing ? 'val-boost' : 'val-poise';
-      return `Deal <strong class="${dmgCls}">${dmg}</strong> dmg. If Buff/Blk: <strong class="${buffCls}">cancel</strong> &amp; <strong class="${buffCls}">2</strong> Poise.`;
+    describe(ctx) {
+      const buffCls = ctx.enemyBuffing ? 'val-boost' : 'val-poise';
+      return `Deal ${renderDmg(this.damage, ctx)} dmg. If Buff/Blk: <strong class="${buffCls}">cancel</strong> &amp; <strong class="${buffCls}">2</strong> Poise.`;
     },
   },
 
@@ -212,10 +216,9 @@ export const CARD_DEFINITIONS = {
       <polygon points="24,8 28,18 39,16 31,24 38,34 27,31 24,41 21,31 10,34 17,24 9,16 20,18" fill="currentColor" fill-opacity="0.24"/>
       <circle cx="24" cy="24" r="4" fill="currentColor"/>
     </svg>`,
-    describe({ enemyBroken }) {
-      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
-      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
-      return `Deal <strong class="${dmgCls}">${dmg}</strong>, <strong class="val-poise">2</strong> Poise, <strong class="val-sig">Weak</strong> (-50%). <span class="kw-exhaust">Exhaust</span>`;
+    describe(ctx) {
+      const poise = this.poiseBreak + (ctx.turn1PoiseBonus || 0);
+      return `Deal ${renderDmg(this.damage, ctx)}, <strong class="val-poise">${poise}</strong> Poise, <strong class="val-sig">Weak</strong> (-50%). <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 
@@ -263,10 +266,9 @@ export const CARD_DEFINITIONS = {
       <path d="M15 35V20C15 18.5 17.5 18.5 17.5 20V25M17.5 25V14C17.5 12.5 20.5 12.5 20.5 14V24M20.5 24V12C20.5 10.5 23.5 10.5 23.5 12V24M23.5 24V15C23.5 13.5 26.5 13.5 26.5 15V26L30 22C31.5 20.5 33.5 22.5 32 24.5L26 35H15Z" fill="currentColor" fill-opacity="0.22"/>
       <path d="M35 12L41 9M36 18L43 18M34 25L40 28" stroke-width="2.1"/>
     </svg>`,
-    describe({ enemyBroken }) {
-      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
-      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
-      return `Deal <strong class="${dmgCls}">${dmg}</strong>. Strip <strong class="val-block">ALL</strong> Block &amp; <strong class="val-poise">1</strong> Poise.`;
+    describe(ctx) {
+      const poise = this.poiseBreak + (ctx.turn1PoiseBonus || 0);
+      return `Deal ${renderDmg(this.damage, ctx)}. Strip <strong class="val-block">ALL</strong> Block &amp; <strong class="val-poise">${poise}</strong> Poise.`;
     },
   },
 
@@ -292,10 +294,33 @@ export const CARD_DEFINITIONS = {
       <circle cx="40" cy="25" r="2.2" fill="currentColor"/>
       <path d="M33 9L36 11M42 19L45 19" stroke-width="1.8"/>
     </svg>`,
-    describe({ enemyBroken }) {
-      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
-      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
-      return `Deal <strong class="${dmgCls}">${dmg}</strong> dmg. Apply <strong class="val-sig">Blind</strong> (-50% next atk).`;
+    describe(ctx) {
+      return `Deal ${renderDmg(this.damage, ctx)} dmg. Apply <strong class="val-sig">Blind</strong> (-50% next atk).`;
+    },
+  },
+
+  // Unplayable junk card added by the "Kleptomaniac" Heir Trait
+  stolen_milk_crate: {
+    id: 'stolen_milk_crate',
+    name: 'Stolen Milk Crate',
+    cost: 0,
+    unplayable: true,
+    type: 'junk',
+    signature: false,
+    gearSlot: 'Stolen',
+    gearName: 'Kleptomaniac Loot',
+    numeral: '✖',
+    damage: 0,
+    block: 0,
+    poiseBreak: 0,
+    exhaust: false,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="10" y="13" width="28" height="23" rx="2.5" fill="currentColor" fill-opacity="0.18"/>
+      <path d="M10 20H38M10 28H38M19 13V36M29 13V36" stroke-width="1.7"/>
+      <path d="M16 17H22M26 17H32" stroke-width="2.4"/>
+    </svg>`,
+    describe() {
+      return `<strong class="val-dmg">Unplayable.</strong><br>Too bulky to drop!`;
     },
   },
 
@@ -351,8 +376,8 @@ export function createCardInstance(cardId) {
   };
 }
 
-export function createStarterDeck() {
-  return STARTER_DECK_LIST.map((cardId) => createCardInstance(cardId));
+export function createStarterDeck(extraCards = []) {
+  return [...STARTER_DECK_LIST, ...extraCards].map((cardId) => createCardInstance(cardId));
 }
 
 export function shuffle(list) {

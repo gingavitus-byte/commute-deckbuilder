@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#241938" />
-  <meta name="description" content="1980s retro sword-and-sorcery Saturday morning cartoon tactical deckbuilder — battle Varek, Overlord of Nambour." />
-  <title>Varek, Overlord of Nambour — Tactical Combat Sandbox</title>
+  <meta name="description" content="1980s retro sword-and-sorcery Saturday morning cartoon tactical deckbuilder with generational bloodlines — battle Varek, Overlord of Nambour." />
+  <title>Varek, Overlord of Nambour — Bloodline Brawler</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23241938'/%3E%3Crect x='4' y='4' width='56' height='56' rx='9' fill='none' stroke='%23c99b3b' stroke-width='4'/%3E%3Cpolygon points='32,10 48,32 32,54 16,32' fill='%233ec5e8' stroke='%23120b1c' stroke-width='3'/%3E%3Cpolygon points='32,16 40,32 32,48 24,32' fill='%23aef0ff' opacity='0.55'/%3E%3C/svg%3E" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -25,7 +25,11 @@
           <span id="turn-badge" class="turn-badge">TURN 1</span>
         </div>
 
-        <div class="encounter-stamp">NAMBOUR · TIER I</div>
+        <button id="bloodline-btn" class="bloodline-pill" type="button" title="Inspect Hero Bloodline & Traits">
+          <span id="hero-gen-badge" class="gen-tag">GEN I</span>
+          <span id="hero-trait-icons" class="trait-icons" aria-hidden="true"></span>
+          <span id="gold-badge" class="gold-tag">0G</span>
+        </button>
 
         <div class="top-right">
           <button id="mute-btn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="false">
@@ -49,9 +53,10 @@
         </div>
       </header>
 
-      <!-- Discrete Toggleable Dev Bar (Phase 1.5 Combat Sandbox Controls Only) -->
+      <!-- Discrete Toggleable Dev Bar -->
       <aside id="dev-bar" class="dev-bar hidden" aria-label="Combat Sandbox Dev Controls">
         <span class="dev-label">DEV</span>
+        <button id="dev-heirs" class="dev-chip" type="button">Heirs</button>
         <button id="dev-break-poise" class="dev-chip" type="button">Break</button>
         <button id="dev-enrage" class="dev-chip" type="button">Enrage</button>
         <button id="dev-energy" class="dev-chip" type="button">3⚡</button>
@@ -59,7 +64,7 @@
         <button id="dev-lose" class="dev-chip" type="button">Lose</button>
       </aside>
 
-      <!-- Slim Compact Top Boss HUD (Name, Status Badges, HP, 4-Pip Poise) -->
+      <!-- Slim Compact Top Boss HUD (Name, Status Badges, HP, Dynamic Poise Pips) -->
       <section class="boss-hud" aria-label="Boss Status">
         <div class="boss-hud-row">
           <h1 class="enemy-name">Varek, Overlord of Nambour</h1>
@@ -86,12 +91,7 @@
 
         <div class="poise-row">
           <span class="poise-title">POISE</span>
-          <div id="poise-pips" class="poise-pips" aria-label="Varek Poise">
-            <span class="poise-pip active" data-pip="0"></span>
-            <span class="poise-pip active" data-pip="1"></span>
-            <span class="poise-pip active" data-pip="2"></span>
-            <span class="poise-pip active" data-pip="3"></span>
-          </div>
+          <div id="poise-pips" class="poise-pips" aria-label="Varek Poise"></div>
           <span id="poise-status" class="poise-status">4 / 4</span>
         </div>
       </section>
@@ -112,13 +112,13 @@
           <span class="rivet br"></span>
         </div>
 
-        <!-- Floating Enemy Intent Pill (Top of Battlefield, above Varek's helm) -->
+        <!-- Floating Enemy Intent Pill (Tappable to Squint when Forgot Their Glasses is active) -->
         <div class="battlefield-top-overlay">
-          <div id="enemy-intent" class="intent-banner intent-attack" role="status" aria-live="polite">
+          <button id="enemy-intent" class="intent-banner intent-attack" type="button" role="status" aria-live="polite">
             <div class="intent-left">
               <span id="intent-icon" class="intent-icon" aria-hidden="true"></span>
               <div class="intent-copy">
-                <span class="intent-kicker">INTENT</span>
+                <span id="intent-kicker" class="intent-kicker">INTENT</span>
                 <span id="intent-name" class="intent-name">Ego-Fueled Cleave</span>
               </div>
             </div>
@@ -126,16 +126,17 @@
               <span id="intent-value" class="intent-value">20 DMG</span>
               <span id="intent-subtag" class="intent-subtag hidden"></span>
             </div>
-          </div>
+          </button>
           <div id="enemy-broken-ribbon" class="enemy-broken-ribbon hidden">
             CAPE TANGLED · 1.5× DMG
           </div>
         </div>
 
-        <!-- Hit-Flash, Poise Burst, Comic Pop-Up Callout & Floating Combat Numbers -->
+        <!-- Hit-Flash, Poise Burst, Boss & Hero Comic Pop-Up Callouts & Floating Numbers -->
         <div id="enemy-hit-flash" class="enemy-hit-flash" aria-hidden="true"></div>
         <div id="poise-burst" class="poise-burst" aria-hidden="true"></div>
         <div id="comic-callout" class="comic-callout hidden" aria-hidden="true">HUH?!</div>
+        <div id="hero-callout" class="hero-callout hidden" aria-hidden="true">KEEP THE CHANGE!</div>
         <div id="enemy-floats" class="float-layer" aria-hidden="true"></div>
 
         <!-- Completely Transparent Floating Middle Player Bar & Conduit Over Lower Arena -->
@@ -168,6 +169,7 @@
                 <span id="player-riposte-pill" class="status-pill riposte-pill hidden">
                   ↺ Counter ×<span id="player-riposte-count">1</span>
                 </span>
+                <span id="player-hero-tag" class="status-pill hero-name-pill">Rocky</span>
               </div>
               <div id="player-floats" class="float-layer player-float-layer" aria-hidden="true"></div>
             </div>
@@ -203,7 +205,7 @@
           <span id="draw-count" class="pile-count">10</span>
         </button>
 
-        <span class="gear-caption">14-CARD BRAWLER DECK</span>
+        <span id="deck-caption" class="gear-caption">14-CARD BRAWLER DECK</span>
 
         <div class="pile-right">
           <button id="discard-pile-btn" class="pile-btn" type="button">
@@ -228,10 +230,10 @@
     <div id="enrage-callout" class="enrage-callout hidden" aria-hidden="true">
       <span class="enrage-callout-kicker">PHASE 2 ENRAGE</span>
       <span class="enrage-callout-title">BEHOLD MY FINAL FLEX!</span>
-      <span class="enrage-callout-sub">+3 STRENGTH · POISE RESET TO 4</span>
+      <span class="enrage-callout-sub">+3 STRENGTH · POISE RESET</span>
     </div>
 
-    <!-- Victory / Defeat Modal -->
+    <!-- Victory / Permadeath Defeat Modal -->
     <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="end-modal-title">
       <div class="modal-plaque end-plaque">
         <div class="bronze-rivets" aria-hidden="true">
@@ -242,7 +244,8 @@
         </div>
         <div id="end-modal-crest" class="end-crest">★</div>
         <h2 id="end-modal-title" class="modal-title">Overlord Toppled!</h2>
-        <p id="end-modal-subtitle" class="modal-subtitle">Varek dramatically faints onto his velvet cape! Nambour is saved!</p>
+        <p id="end-modal-subtitle" class="modal-subtitle">Varek dramatically faints onto his velvet cape!</p>
+        <p id="end-modal-reward" class="end-reward hidden"></p>
 
         <div class="end-stats">
           <div class="end-stat">
@@ -259,7 +262,34 @@
           </div>
         </div>
 
-        <button id="rematch-btn" class="rematch-btn" type="button">Rematch!</button>
+        <button id="rematch-btn" class="rematch-btn" type="button">Fight Again!</button>
+      </div>
+    </div>
+
+    <!-- Phase 2: Heir Selection Screen (3 Procedural Heirs with Chaotic Traits) -->
+    <div id="heir-modal" class="modal-backdrop heir-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="heir-modal-title">
+      <div class="heir-screen">
+        <div class="heir-header">
+          <span id="heir-gen-kicker" class="heir-kicker">GENERATION II · CHOOSE YOUR HEIR</span>
+          <h2 id="heir-modal-title" class="heir-title">The McBrawl Bloodline</h2>
+          <div class="heir-meta-row">
+            <span id="heir-treasury-pill" class="heir-meta-pill">💰 0G Treasury</span>
+            <span id="heir-nemesis-pill" class="heir-meta-pill nemesis-pill hidden">⚔ Varek slew last Gen!</span>
+          </div>
+        </div>
+
+        <div id="heir-cards-list" class="heir-cards-list"></div>
+      </div>
+    </div>
+
+    <!-- Bloodline & Heirlooms Inspector Modal -->
+    <div id="bloodline-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bloodline-modal-title">
+      <div class="modal-plaque pile-plaque bloodline-plaque">
+        <div class="pile-modal-header">
+          <h2 id="bloodline-modal-title" class="modal-title pile-title">Bloodline Ledger</h2>
+          <button id="bloodline-modal-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="bloodline-content" class="bloodline-content"></div>
       </div>
     </div>
 

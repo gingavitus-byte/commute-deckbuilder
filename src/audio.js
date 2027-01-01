@@ -248,6 +248,112 @@ class SoundEngine {
     osc.stop(now + 0.38);
   }
 
+  // Subtle comical synth-fart SFX ("Dodgy Kebab" trait on 2-Energy cards)
+  kebabFart() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(118, now);
+    osc.frequency.exponentialRampToValueAtTime(72, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(52, now + 0.28);
+
+    // Subtle flutter LFO for comical brassy buzz
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 26;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 18;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, now);
+    lp.frequency.exponentialRampToValueAtTime(140, now + 0.28);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+
+    lfo.start(now);
+    osc.start(now);
+    lfo.stop(now + 0.31);
+    osc.stop(now + 0.31);
+  }
+
+  // Dry bone/joint crack SFX ("Bad Knees" trait on Block cards)
+  kneeCrack() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    [0, 0.032].forEach((offset, idx) => {
+      const t = now + offset;
+      const src = ctx.createBufferSource();
+      src.buffer = this._noiseBuffer(ctx, 0.028);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 1900 : 2650, t);
+      bp.Q.value = 3.2;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.28, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.025);
+
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(t);
+      src.stop(t + 0.028);
+    });
+  }
+
+  // Coin clink chime ("Kleptomaniac" Gold steal)
+  coinSteal() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    [1318.5, 1760.0].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.065);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.12, now + i * 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.065 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.065);
+      osc.stop(now + i * 0.065 + 0.26);
+    });
+  }
+
+  // Quick focus-click when squinting to unblur intent ("Forgot Their Glasses")
+  squintClick() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(840, now + 0.05);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
   // Playful cartoon rising "HUH?!" slide whistle for What's That Behind You?
   distractWhoosh() {
     const ctx = this._ensureContext();

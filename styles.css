@@ -1905,3 +1905,485 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+
+/* === PHASE 2: BLOODLINES, HEIR SELECTION & 10 CHAOTIC TRAIT QUIRKS === */
+
+/* Top Bar Bloodline & Gold Pill */
+.bloodline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  border: 1.5px solid var(--bronze);
+  background: linear-gradient(180deg, #3c2254 0%, #241538 100%);
+  color: var(--parchment);
+  cursor: pointer;
+  box-shadow: 0 1.5px 0 var(--ink);
+  transition: filter 140ms ease, transform 100ms ease;
+}
+
+.bloodline-pill:hover {
+  filter: brightness(1.16);
+}
+
+.bloodline-pill:active {
+  transform: translateY(1px);
+}
+
+.gen-tag {
+  font-family: var(--font-serif);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--horizon-gold);
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.trait-icons {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.gold-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffe885;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.hero-name-pill {
+  background: rgba(15, 10, 24, 0.45);
+  border: 1px solid rgba(201, 155, 59, 0.55);
+  color: var(--horizon-gold);
+  margin-left: auto;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tappable Intent Banner + Forgot Their Glasses Blur(3px) */
+button.intent-banner {
+  font-family: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+button.intent-banner.intent-squintable {
+  cursor: pointer;
+}
+
+.intent-value.is-blurred,
+.intent-subtag.is-blurred {
+  filter: blur(3px);
+  transition: filter 180ms ease;
+}
+
+/* Caffeinated to the Eyeballs — Subtle Card Jitter Animation */
+.card-fan.is-caffeinated .tarot-card:not(.selected) {
+  animation: caffeineJitter 240ms steps(2, end) infinite;
+  animation-delay: var(--jitter-delay, 0ms);
+}
+
+@keyframes caffeineJitter {
+  0% {
+    transform: translate3d(calc(var(--tx, 0px) - 1px), calc(var(--ty, 0px) - 0.8px), 0)
+      rotate(calc(var(--rot, 0deg) - 0.6deg));
+  }
+  50% {
+    transform: translate3d(calc(var(--tx, 0px) + 1px), calc(var(--ty, 0px) + 0.8px), 0)
+      rotate(calc(var(--rot, 0deg) + 0.6deg));
+  }
+  100% {
+    transform: translate3d(calc(var(--tx, 0px) - 0.5px), calc(var(--ty, 0px) + 0.5px), 0)
+      rotate(var(--rot, 0deg));
+  }
+}
+
+/* Two Left Feet — Discounted Turn 1 0-Cost Gem */
+.card-cost.cost-discounted {
+  background: linear-gradient(135deg, #c9ffd4 0%, #37d67a 52%, #137842 100%);
+  box-shadow: 0 2px 6px rgba(10, 5, 22, 0.85), 0 0 12px rgba(55, 214, 122, 0.8);
+}
+
+/* Kleptomaniac — Stolen Milk Crate Unplayable Junk Card */
+.tarot-card[data-type='junk'] {
+  border-color: #8f7e68;
+  background: linear-gradient(175deg, #ded5c7 0%, #c4b8a6 60%, #a69885 100%);
+}
+
+.tarot-card[data-type='junk'] .card-head {
+  background: linear-gradient(180deg, #4b433c 0%, #2d2722 100%);
+  border-bottom-color: #9e8d77;
+}
+
+.tarot-card[data-type='junk'] .card-art {
+  color: #e6d3b5;
+  background: linear-gradient(180deg, #3c342e 0%, #5e4b3c 100%);
+}
+
+/* Dodgy Kebab Green Float & Kleptomaniac Gold Float */
+.float-num.kebab-green {
+  color: #6bff7c;
+  font-size: 24px;
+  text-shadow: 0 3px 0 var(--ink), 0 0 14px rgba(107, 255, 124, 0.85);
+}
+
+.float-num.gold {
+  color: #ffe875;
+  font-size: 20px;
+  text-shadow: 0 2.5px 0 var(--ink), 0 0 12px rgba(255, 232, 117, 0.75);
+}
+
+/* Hero Comic Callout Bubble (Main Character Syndrome, Drama Queen, Tripped, Yoink) */
+.hero-callout {
+  position: absolute;
+  bottom: 108px;
+  left: 14px;
+  max-width: calc(100% - 28px);
+  z-index: 17;
+  pointer-events: none;
+  padding: 5px 12px;
+  border-radius: 12px 12px 12px 2px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #e0fbff 0%, #7ce2ff 100%);
+  color: #161029;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  box-shadow: 3px 3.5px 0 var(--ink), 0 0 16px rgba(62, 197, 232, 0.72);
+  transform-origin: bottom left;
+  animation: heroPop 1420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes heroPop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-8deg); }
+  14% { opacity: 1; transform: scale(1.1) rotate(-2deg); }
+  24% { opacity: 1; transform: scale(1) rotate(-1deg); }
+  80% { opacity: 1; transform: scale(1) rotate(-1deg); }
+  100% { opacity: 0; transform: translateY(-12px) scale(0.92); }
+}
+
+/* End Modal Reward Line */
+.end-reward {
+  margin: -10px 0 14px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(19, 11, 30, 0.65);
+  border: 1.5px solid var(--bronze);
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffe885;
+  line-height: 1.3;
+}
+
+/* === FULL-SCREEN HEIR SELECTION SCREEN (390x844 Portrait) === */
+.heir-backdrop {
+  padding: 10px;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(232, 139, 58, 0.24), transparent 55%),
+    linear-gradient(180deg, rgba(24, 15, 42, 0.97) 0%, rgba(16, 10, 28, 0.98) 100%);
+}
+
+.heir-screen {
+  width: 100%;
+  height: 100%;
+  max-height: 824px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heir-header {
+  flex: 0 0 auto;
+  text-align: center;
+  padding: 4px 6px 2px;
+}
+
+.heir-kicker {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--horizon-gold);
+  text-shadow: 0 1.5px 0 var(--ink);
+}
+
+.heir-title {
+  margin: 2px 0 5px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: var(--parchment);
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.heir-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.heir-meta-pill {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(36, 22, 56, 0.9);
+  border: 1.5px solid var(--bronze);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffe885;
+}
+
+.heir-meta-pill.nemesis-pill {
+  border-color: var(--crimson-bright);
+  background: rgba(132, 24, 34, 0.85);
+  color: #ffdede;
+}
+
+.heir-cards-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.heir-card {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  padding: 10px 12px 9px;
+  border-radius: 10px;
+  border: 2.5px solid var(--bronze);
+  background: linear-gradient(180deg, #3c2254 0%, #24173a 70%, #1c122e 100%);
+  color: var(--parchment);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  box-shadow:
+    0 3px 0 var(--ink),
+    inset 0 1px 0 rgba(242, 204, 114, 0.35);
+  transition: transform 120ms ease, border-color 140ms ease, filter 140ms ease;
+}
+
+.heir-card:hover {
+  border-color: var(--cyan);
+  filter: brightness(1.08);
+}
+
+.heir-card:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.heir-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1.5px solid rgba(201, 155, 59, 0.4);
+  padding-bottom: 5px;
+}
+
+.heir-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.heir-name {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #fff4d6;
+  text-shadow: 0 1.5px 0 var(--ink);
+  line-height: 1.15;
+}
+
+.heir-class {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan-bright);
+}
+
+.heir-hp-badge {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, var(--crimson-bright) 0%, var(--crimson-deep) 100%);
+  border: 1.5px solid var(--bronze-bright);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.heir-traits-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.heir-trait-row {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(15, 10, 24, 0.56);
+  border: 1.5px solid rgba(201, 155, 59, 0.5);
+}
+
+.heir-trait-row.trait-vengeance {
+  border-color: var(--crimson-bright);
+  background: rgba(118, 22, 34, 0.55);
+}
+
+.heir-trait-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.heir-trait-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.heir-trait-name {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--horizon-gold);
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.vengeance-tag {
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--crimson-bright);
+  color: #ffffff;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.heir-trait-desc {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--parchment);
+}
+
+.heir-select-cta {
+  text-align: right;
+  font-family: var(--font-serif);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--cyan-bright);
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+/* Bloodline Ledger Modal */
+.bloodline-plaque {
+  max-height: 78dvh;
+}
+
+.bloodline-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+
+.ledger-section {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(15, 10, 24, 0.55);
+  border: 1.5px solid rgba(201, 155, 59, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ledger-hero-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--parchment);
+}
+
+.ledger-gold {
+  color: #ffe885;
+}
+
+.ledger-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--cyan-bright);
+}
+
+.ledger-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--horizon-gold);
+}
+
+.ledger-trait,
+.ledger-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(36, 22, 56, 0.65);
+  font-size: 10.5px;
+}
+
+.ledger-trait strong,
+.ledger-row strong {
+  color: #fff2d1;
+}
+
+.ledger-trait span,
+.ledger-row span {
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.ledger-empty {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.ledger-btn {
+  height: 40px;
+  font-size: 12px;
+}
