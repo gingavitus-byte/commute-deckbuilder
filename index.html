@@ -16,7 +16,7 @@
 <body>
   <div id="app-stage" class="app-stage">
     <main id="battle-shell" class="battle-shell" aria-label="Tactical Card Combat">
-      <!-- Top Bar -->
+      <!-- Slim Top Utility Bar -->
       <header class="top-bar">
         <div class="top-left">
           <button id="dev-toggle" class="icon-btn dev-dot" type="button" title="Toggle Combat Dev Bar" aria-label="Toggle Dev Bar" aria-expanded="false">
@@ -49,142 +49,146 @@
         </div>
       </header>
 
-      <!-- Discrete Toggleable Dev Bar (Phase 1 Combat Sandbox Controls Only) -->
+      <!-- Discrete Toggleable Dev Bar (Phase 1.5 Combat Sandbox Controls Only) -->
       <aside id="dev-bar" class="dev-bar hidden" aria-label="Combat Sandbox Dev Controls">
         <span class="dev-label">DEV</span>
-        <button id="dev-break-poise" class="dev-chip" type="button">Break Poise</button>
-        <button id="dev-energy" class="dev-chip" type="button">3 Energy</button>
+        <button id="dev-break-poise" class="dev-chip" type="button">Break</button>
+        <button id="dev-enrage" class="dev-chip" type="button">Enrage</button>
+        <button id="dev-energy" class="dev-chip" type="button">3⚡</button>
         <button id="dev-win" class="dev-chip" type="button">Win</button>
         <button id="dev-lose" class="dev-chip" type="button">Lose</button>
       </aside>
 
-      <!-- Enemy Arena -->
-      <section class="enemy-arena" aria-label="Enemy Boss">
-        <!-- Visible Enemy Intent Banner -->
-        <div id="enemy-intent" class="intent-banner intent-attack" role="status" aria-live="polite">
-          <div class="intent-left">
-            <span id="intent-icon" class="intent-icon" aria-hidden="true"></span>
-            <div class="intent-copy">
-              <span class="intent-kicker">ENEMY INTENT</span>
-              <span id="intent-name" class="intent-name">Monologue Cleave</span>
-            </div>
-          </div>
-          <div class="intent-right">
-            <span id="intent-value" class="intent-value">18 DMG</span>
-            <span id="intent-subtag" class="intent-subtag hidden">POISE VULN +1</span>
-          </div>
-        </div>
-
-        <!-- Riveted Bronze Boss Frame -->
-        <div id="enemy-frame" class="enemy-frame">
-          <img
-            src="./assets/varek.jpg"
-            alt="Varek, Overlord of Nambour"
-            class="enemy-portrait"
-            draggable="false"
-          />
-          <div class="enemy-vignette"></div>
-          <div class="bronze-rivets" aria-hidden="true">
-            <span class="rivet tl"></span>
-            <span class="rivet tr"></span>
-            <span class="rivet bl"></span>
-            <span class="rivet br"></span>
-          </div>
-
-          <div id="enemy-block-badge" class="enemy-block-badge hidden" aria-label="Enemy Block">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
-            </svg>
-            <span id="enemy-block-value">0</span>
-          </div>
-
-          <div id="enemy-broken-ribbon" class="enemy-broken-ribbon hidden">
-            CAPE TANGLED · 1.5× DMG
-          </div>
-
-          <div class="enemy-title-scrim">
-            <h1 class="enemy-name">Varek, Overlord of Nambour</h1>
-            <p class="enemy-subtitle">Self-Proclaimed Tier I Overlord</p>
-          </div>
-
-          <div id="enemy-hit-flash" class="enemy-hit-flash" aria-hidden="true"></div>
-          <div id="poise-burst" class="poise-burst" aria-hidden="true"></div>
-          <div id="enemy-floats" class="float-layer" aria-hidden="true"></div>
-        </div>
-
-        <!-- Enemy HP & Poise Strip -->
-        <div class="enemy-vitals">
-          <div class="bar-row">
-            <div class="hp-track enemy-hp-track" role="progressbar" aria-label="Varek Health" aria-valuemin="0" aria-valuemax="90" aria-valuenow="90">
-              <div id="enemy-hp-trail" class="hp-trail" style="width: 100%"></div>
-              <div id="enemy-hp-fill" class="hp-fill enemy-hp-fill" style="width: 100%"></div>
-              <span id="enemy-hp-text" class="bar-label">90 / 90 HP</span>
-            </div>
-          </div>
-
-          <div class="poise-row">
-            <span class="poise-title">POISE</span>
-            <div id="poise-pips" class="poise-pips" aria-label="Varek Poise">
-              <span class="poise-pip active" data-pip="0"></span>
-              <span class="poise-pip active" data-pip="1"></span>
-              <span class="poise-pip active" data-pip="2"></span>
-            </div>
-            <span id="poise-status" class="poise-status">3 / 3</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Player Vitals & End Turn Controls -->
-      <section class="player-bar" aria-label="Player Status and Controls">
-        <div id="energy-orb" class="energy-orb" aria-label="Arcane Energy Crystal">
-          <svg class="crystal-bg" viewBox="0 0 60 60" aria-hidden="true">
-            <polygon points="30,3 53,18 53,42 30,57 7,42 7,18" class="crystal-outer" />
-            <polygon points="30,8 48,20 48,40 30,52 12,40 12,20" class="crystal-core" />
-            <polygon points="30,8 48,20 30,29 12,20" class="crystal-shine" />
-          </svg>
-          <span class="energy-readout">
-            <span id="energy-value" class="energy-value">3</span><span class="energy-max">/3</span>
-          </span>
-        </div>
-
-        <div class="player-vitals">
-          <div class="hp-track player-hp-track" role="progressbar" aria-label="Player Health" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60">
-            <div id="player-hp-trail" class="hp-trail" style="width: 100%"></div>
-            <div id="player-hp-fill" class="hp-fill player-hp-fill" style="width: 100%"></div>
-            <span id="player-hp-text" class="bar-label">60 / 60 HP</span>
-          </div>
-          <div class="player-statuses">
-            <span id="player-block-pill" class="status-pill block-pill">
+      <!-- Slim Compact Top Boss HUD (Name, Status Badges, HP, 4-Pip Poise) -->
+      <section class="boss-hud" aria-label="Boss Status">
+        <div class="boss-hud-row">
+          <h1 class="enemy-name">Varek, Overlord of Nambour</h1>
+          <div class="boss-badges">
+            <span id="enemy-enraged-badge" class="boss-mini-badge enraged-badge hidden">FINAL FLEX</span>
+            <span id="enemy-str-badge" class="boss-mini-badge str-badge hidden">+0 STR</span>
+            <span id="enemy-block-badge" class="boss-mini-badge block-badge hidden" aria-label="Enemy Block">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
               </svg>
-              <span id="player-block-text">0 Block</span>
-            </span>
-            <span id="player-riposte-pill" class="status-pill riposte-pill hidden">
-              ↺ Riposte ×<span id="player-riposte-count">1</span>
+              <span id="enemy-block-value">0</span>
             </span>
           </div>
-          <div id="player-floats" class="float-layer player-float-layer" aria-hidden="true"></div>
         </div>
 
-        <button id="end-turn-btn" class="end-turn-btn" type="button">
-          <span class="end-turn-label">End Turn</span>
-        </button>
-      </section>
+        <div class="hp-track enemy-hp-track" role="progressbar" aria-label="Varek Health" aria-valuemin="0" aria-valuemax="130" aria-valuenow="130">
+          <div id="enemy-hp-trail" class="hp-trail" style="width: 100%"></div>
+          <div id="enemy-hp-fill" class="hp-fill enemy-hp-fill" style="width: 100%"></div>
+          <span class="hp-half-marker" aria-hidden="true" title="Phase 2 Enrage at 50% HP"></span>
+          <span id="enemy-hp-text" class="bar-label">130 / 130 HP</span>
+        </div>
 
-      <!-- Tactical Mid-Conduit: Narration or Selected Card Play Action -->
-      <section id="conduit" class="conduit" aria-live="polite">
-        <p id="combat-log" class="combat-log">Varek twirls his mustache and clears his throat for a monologue! Tap a card.</p>
-        <div id="play-prompt" class="play-prompt hidden">
-          <div class="play-prompt-info">
-            <span id="selected-card-title" class="selected-card-title">Strike</span>
-            <span id="selected-card-meta" class="selected-card-meta">Weapon · Tap card again or Play</span>
+        <div class="poise-row">
+          <span class="poise-title">POISE</span>
+          <div id="poise-pips" class="poise-pips" aria-label="Varek Poise">
+            <span class="poise-pip active" data-pip="0"></span>
+            <span class="poise-pip active" data-pip="1"></span>
+            <span class="poise-pip active" data-pip="2"></span>
+            <span class="poise-pip active" data-pip="3"></span>
           </div>
-          <button id="play-selected-btn" class="play-btn" type="button">PLAY</button>
+          <span id="poise-status" class="poise-status">4 / 4</span>
         </div>
       </section>
 
-      <!-- Fanned Adventure Card Hand -->
+      <!-- Expanded Boss Arena / Battlefield (~58% viewport height) with Floating Overlays -->
+      <section id="enemy-frame" class="boss-battlefield" aria-label="Boss Battlefield">
+        <img
+          src="./assets/varek.jpg"
+          alt="Varek, Overlord of Nambour"
+          class="enemy-portrait"
+          draggable="false"
+        />
+        <div class="battlefield-scrim" aria-hidden="true"></div>
+        <div class="bronze-rivets" aria-hidden="true">
+          <span class="rivet tl"></span>
+          <span class="rivet tr"></span>
+          <span class="rivet bl"></span>
+          <span class="rivet br"></span>
+        </div>
+
+        <!-- Floating Enemy Intent Pill (Top of Battlefield, above Varek's helm) -->
+        <div class="battlefield-top-overlay">
+          <div id="enemy-intent" class="intent-banner intent-attack" role="status" aria-live="polite">
+            <div class="intent-left">
+              <span id="intent-icon" class="intent-icon" aria-hidden="true"></span>
+              <div class="intent-copy">
+                <span class="intent-kicker">INTENT</span>
+                <span id="intent-name" class="intent-name">Ego-Fueled Cleave</span>
+              </div>
+            </div>
+            <div class="intent-right">
+              <span id="intent-value" class="intent-value">20 DMG</span>
+              <span id="intent-subtag" class="intent-subtag hidden"></span>
+            </div>
+          </div>
+          <div id="enemy-broken-ribbon" class="enemy-broken-ribbon hidden">
+            CAPE TANGLED · 1.5× DMG
+          </div>
+        </div>
+
+        <!-- Hit-Flash, Poise Burst & Floating Combat Numbers -->
+        <div id="enemy-hit-flash" class="enemy-hit-flash" aria-hidden="true"></div>
+        <div id="poise-burst" class="poise-burst" aria-hidden="true"></div>
+        <div id="enemy-floats" class="float-layer" aria-hidden="true"></div>
+
+        <!-- Completely Transparent Floating Middle Player Bar & Conduit Over Lower Arena -->
+        <div class="battlefield-bottom-overlay">
+          <div class="player-bar" aria-label="Player Status and Controls">
+            <div id="energy-orb" class="energy-orb" aria-label="Arcane Energy Crystal">
+              <svg class="crystal-bg" viewBox="0 0 60 60" aria-hidden="true">
+                <polygon points="30,3 53,18 53,42 30,57 7,42 7,18" class="crystal-outer" />
+                <polygon points="30,8 48,20 48,40 30,52 12,40 12,20" class="crystal-core" />
+                <polygon points="30,8 48,20 30,29 12,20" class="crystal-shine" />
+              </svg>
+              <span class="energy-readout">
+                <span id="energy-value" class="energy-value">3</span><span class="energy-max">/3</span>
+              </span>
+            </div>
+
+            <div class="player-vitals">
+              <div class="hp-track player-hp-track" role="progressbar" aria-label="Player Health" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60">
+                <div id="player-hp-trail" class="hp-trail" style="width: 100%"></div>
+                <div id="player-hp-fill" class="hp-fill player-hp-fill" style="width: 100%"></div>
+                <span id="player-hp-text" class="bar-label">60 / 60 HP</span>
+              </div>
+              <div class="player-statuses">
+                <span id="player-block-pill" class="status-pill block-pill">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                  </svg>
+                  <span id="player-block-text">0 Block</span>
+                </span>
+                <span id="player-riposte-pill" class="status-pill riposte-pill hidden">
+                  ↺ Counter ×<span id="player-riposte-count">1</span>
+                </span>
+              </div>
+              <div id="player-floats" class="float-layer player-float-layer" aria-hidden="true"></div>
+            </div>
+
+            <button id="end-turn-btn" class="end-turn-btn" type="button">
+              <span class="end-turn-label">End Turn</span>
+            </button>
+          </div>
+
+          <!-- Floating Semi-Transparent Narration / Play Prompt -->
+          <div id="conduit" class="conduit" aria-live="polite">
+            <p id="combat-log" class="combat-log">Varek oils his pauldrons and winds up an Ego-Fueled Cleave!</p>
+            <div id="play-prompt" class="play-prompt hidden">
+              <div class="play-prompt-info">
+                <span id="selected-card-title" class="selected-card-title">One-Two Jab</span>
+                <span id="selected-card-meta" class="selected-card-meta">Knuckles · Tap card or Play</span>
+              </div>
+              <button id="play-selected-btn" class="play-btn" type="button">PLAY</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Fanned Adventure Card Hand (Cleanly Below Boss) -->
       <section id="hand-zone" class="hand-zone" aria-label="Your Hand">
         <div id="card-fan" class="card-fan"></div>
       </section>
@@ -196,7 +200,7 @@
           <span id="draw-count" class="pile-count">8</span>
         </button>
 
-        <span class="gear-caption">12-CARD GEAR DECK</span>
+        <span class="gear-caption">12-CARD BRAWLER DECK</span>
 
         <div class="pile-right">
           <button id="discard-pile-btn" class="pile-btn" type="button">
@@ -217,6 +221,13 @@
       <span class="break-callout-sub">CAPE TANGLED · 1.5× DAMAGE</span>
     </div>
 
+    <!-- Phase 2 Enrage Comic Banner Callout -->
+    <div id="enrage-callout" class="enrage-callout hidden" aria-hidden="true">
+      <span class="enrage-callout-kicker">PHASE 2 ENRAGE</span>
+      <span class="enrage-callout-title">BEHOLD MY FINAL FLEX!</span>
+      <span class="enrage-callout-sub">+3 STRENGTH · POISE RESET TO 4</span>
+    </div>
+
     <!-- Victory / Defeat Modal -->
     <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="end-modal-title">
       <div class="modal-plaque end-plaque">
@@ -228,7 +239,7 @@
         </div>
         <div id="end-modal-crest" class="end-crest">★</div>
         <h2 id="end-modal-title" class="modal-title">Overlord Toppled!</h2>
-        <p id="end-modal-subtitle" class="modal-subtitle">Varek dramatically faints onto his velvet cape. Nambour is saved!</p>
+        <p id="end-modal-subtitle" class="modal-subtitle">Varek dramatically faints onto his velvet cape! Nambour is saved!</p>
 
         <div class="end-stats">
           <div class="end-stat">

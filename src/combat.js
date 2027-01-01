@@ -1,45 +1,60 @@
-// Phase 1 Combat State Machine — Varek, Overlord of Nambour (Comedic 80s Cartoon Tone)
+// Phase 1.5 Rebalanced Combat Engine — Varek, Overlord of Nambour
 
-import { createStarterDeck, shuffle } from './cards.js';
+import { createCardInstance, createStarterDeck, shuffle } from './cards.js';
 
 export const VAREK_INTENTS = [
   {
-    id: 'monologue_cleave',
-    name: 'Monologue Cleave',
+    id: 'ego_fueled_cleave',
+    name: 'Ego-Fueled Cleave',
     type: 'attack',
-    damage: 18,
+    damage: 20,
     block: 0,
-    vulnerableToPoise: false,
-    tag: '18 DMG',
-    detail: 'Gives a dramatic villain speech mid-swing!',
+    strengthGain: 0,
+    addsDazzled: false,
+    warning: false,
+    detail: 'Swings with pure unchecked arrogance!',
   },
   {
-    id: 'flex_of_vanity',
-    name: 'Flex of Vanity',
+    id: 'blinding_flex',
+    name: 'Blinding Flex',
     type: 'defend',
     damage: 0,
-    block: 12,
-    vulnerableToPoise: false,
-    tag: '+12 BLOCK',
-    detail: 'Poses heroically, flexing +12 Block!',
+    block: 14,
+    strengthGain: 3,
+    addsDazzled: false,
+    warning: false,
+    detail: 'Gains +14 Block and +3 permanent Strength!',
   },
   {
-    id: 'pompous_haymaker',
-    name: 'Pompous Haymaker',
+    id: 'over_oiled_lariat',
+    name: 'Over-Oiled Lariat',
     type: 'attack',
-    damage: 24,
+    damage: 14,
     block: 0,
-    vulnerableToPoise: true,
-    tag: '24 DMG',
-    detail: 'Too busy gloating — wide open for Poise Break (+1 Break)!',
+    strengthGain: 0,
+    addsDazzled: true,
+    warning: false,
+    detail: 'Deals dmg & shuffles 1 Dazzled into your discard!',
+  },
+  {
+    id: 'cataclysmic_pose_down',
+    name: 'Cataclysmic Pose-Down',
+    type: 'attack',
+    damage: 28,
+    block: 0,
+    strengthGain: 0,
+    addsDazzled: false,
+    warning: true,
+    detail: 'WARNING! Full-Block or Break Poise to survive!',
   },
 ];
 
 export const HAND_DRAW_COUNT = 4;
 export const PLAYER_MAX_HP = 60;
 export const PLAYER_MAX_ENERGY = 3;
-export const ENEMY_MAX_HP = 90;
-export const ENEMY_MAX_POISE = 3;
+export const ENEMY_MAX_HP = 130;
+export const ENEMY_MAX_POISE = 4;
+export const ENEMY_ENRAGE_HP = Math.floor(ENEMY_MAX_HP / 2); // 65 HP (<= 50%)
 
 export function createCombatState() {
   const deck = shuffle(createStarterDeck());
@@ -61,10 +76,12 @@ export function createCombatState() {
       hp: ENEMY_MAX_HP,
       maxHp: ENEMY_MAX_HP,
       block: 0,
+      strength: 0,
       poise: ENEMY_MAX_POISE,
       maxPoise: ENEMY_MAX_POISE,
       broken: false,
       brokenDuringEnemyTurn: false,
+      enraged: false,
       intentIndex: 0,
     },
     drawPile: deck,
@@ -72,7 +89,7 @@ export function createCombatState() {
     discardPile: [],
     exhaustPile: [],
     selectedUid: null,
-    statusMessage: 'Varek twirls his mustache and clears his throat for a monologue! Tap a card.',
+    statusMessage: 'Varek oils his pauldrons and winds up an Ego-Fueled Cleave!',
     stats: {
       cardsPlayed: 0,
       poiseBreaks: 0,
@@ -92,13 +109,45 @@ export function getCurrentIntent(state) {
       name: 'Cape Tangled!',
       type: 'stunned',
       damage: 0,
+      totalDamage: 0,
       block: 0,
-      vulnerableToPoise: false,
+      strengthGain: 0,
+      addsDazzled: false,
+      warning: false,
       tag: 'STUNNED · 1.5× DMG',
+      subtag: null,
       detail: 'Tripped over his velvet cape! Takes 1.5× damage this turn.',
     };
   }
-  return VAREK_INTENTS[state.enemy.intentIndex % VAREK_INTENTS.length];
+
+  const base = VAREK_INTENTS[state.enemy.intentIndex % VAREK_INTENTS.length];
+  const totalDamage = base.type === 'attack' ? base.damage + state.enemy.strength : 0;
+
+  let tag = '';
+  let subtag = null;
+
+  if (base.type === 'defend') {
+    tag = `+${base.block} BLK`;
+    if (base.strengthGain > 0) {
+      subtag = `+${base.strengthGain} STR`;
+    }
+  } else {
+    tag = `${totalDamage} DMG`;
+    if (base.warning) {
+      subtag = '⚠ DANGER';
+    } else if (base.addsDazzled) {
+      subtag = '+1 DAZZLED';
+    } else if (state.enemy.strength > 0) {
+      subtag = `BASE ${base.damage} +${state.enemy.strength}`;
+    }
+  }
+
+  return {
+    ...base,
+    totalDamage,
+    tag,
+    subtag,
+  };
 }
 
 export function getCardContext(state) {
@@ -106,7 +155,6 @@ export function getCardContext(state) {
   return {
     enemyBroken: state.enemy.broken,
     enemyAttacking: intent.type === 'attack',
-    poiseVuln: Boolean(intent.vulnerableToPoise),
   };
 }
 
@@ -133,6 +181,25 @@ export function canPlayCard(state, cardInstance) {
   return state.player.energy >= cardInstance.def.cost;
 }
 
+function shuffleIntoDiscard(state, cardId) {
+  const card = createCardInstance(cardId);
+  const idx = Math.floor(Math.random() * (state.discardPile.length + 1));
+  state.discardPile.splice(idx, 0, card);
+  return card;
+}
+
+function checkPhase2Enrage(state) {
+  if (state.enemy.enraged) return false;
+  if (state.enemy.hp <= 0 || state.enemy.hp > ENEMY_ENRAGE_HP) return false;
+
+  state.enemy.enraged = true;
+  state.enemy.strength += 3;
+  state.enemy.poise = state.enemy.maxPoise;
+  state.enemy.broken = false;
+  state.enemy.brokenDuringEnemyTurn = false;
+  return true;
+}
+
 function applyDamageToEnemy(state, baseDamage) {
   const boosted = state.enemy.broken;
   const finalDamage = boosted ? Math.round(baseDamage * 1.5) : baseDamage;
@@ -148,11 +215,14 @@ function applyDamageToEnemy(state, baseDamage) {
   state.enemy.hp = Math.max(0, state.enemy.hp - remaining);
   state.stats.damageDealt += remaining;
 
+  const triggeredEnrage = checkPhase2Enrage(state);
+
   return {
     finalDamage,
     hpLost: remaining,
     blocked,
     boosted,
+    triggeredEnrage,
   };
 }
 
@@ -160,11 +230,8 @@ function applyPoiseBreak(state, basePoise, fromEnemyTurn = false) {
   if (state.enemy.broken || state.enemy.hp <= 0 || basePoise <= 0) {
     return { brokenNow: false, pipsLost: 0 };
   }
-  const intent = VAREK_INTENTS[state.enemy.intentIndex % VAREK_INTENTS.length];
-  const bonus = intent.vulnerableToPoise ? 1 : 0;
-  const totalBreak = basePoise + bonus;
   const before = state.enemy.poise;
-  state.enemy.poise = Math.max(0, state.enemy.poise - totalBreak);
+  state.enemy.poise = Math.max(0, state.enemy.poise - basePoise);
   const pipsLost = before - state.enemy.poise;
 
   if (state.enemy.poise === 0) {
@@ -203,35 +270,51 @@ export function playCard(state, uid) {
 
   events.push({ type: 'card_played', card });
 
+  // Status card: Dazzled clears on play & exhausts
+  if (def.id === 'dazzled') {
+    events.push({ type: 'dazzled_cleared' });
+    state.statusMessage = 'Shook off Dazzled! Your vision clears (Exhausted).';
+    return events;
+  }
+
   // 1. Block gain
   if (def.block > 0) {
     state.player.block += def.block;
     events.push({ type: 'player_block', amount: def.block });
   }
 
-  // 2. Riposte stance
-  if (def.id === 'riposte') {
+  // 2. Bob & Weave counter-punch stance
+  if (def.id === 'bob_and_weave') {
     state.player.riposteStacks += 1;
-    events.push({ type: 'riposte_ready', stacks: state.player.riposteStacks });
+    events.push({ type: 'counter_ready', stacks: state.player.riposteStacks });
   }
 
   // 3. Damage
+  let triggeredEnrage = false;
   if (def.damage > 0) {
     const dmgResult = applyDamageToEnemy(state, def.damage);
+    triggeredEnrage = dmgResult.triggeredEnrage;
     events.push({
       type: 'enemy_damaged',
       cardId: def.id,
-      heavy: def.id === 'heavy_cleave',
+      sfxKind: def.id === 'folding_chair'
+        ? 'chair'
+        : def.id === 'trolley_charge'
+          ? 'trolley'
+          : 'punch',
       ...dmgResult,
     });
+    if (triggeredEnrage) {
+      events.push({ type: 'enemy_enraged' });
+    }
   }
 
-  // 4. Poise Break
+  // 4. Poise Break (Folding Chair = 2 Poise; Trolley Charge = 2 Poise, or 3 Poise if attacking)
   let poiseAmount = def.poiseBreak || 0;
-  if (def.poiseBreakConditional && ctx.enemyAttacking && !ctx.enemyBroken) {
-    poiseAmount += def.poiseBreakConditional;
+  if (def.poiseBreakAttacking && ctx.enemyAttacking && !ctx.enemyBroken) {
+    poiseAmount = def.poiseBreakAttacking;
   }
-  if (poiseAmount > 0 && state.enemy.hp > 0) {
+  if (poiseAmount > 0 && state.enemy.hp > 0 && !triggeredEnrage) {
     const poiseResult = applyPoiseBreak(state, poiseAmount, false);
     if (poiseResult.pipsLost > 0) {
       events.push({ type: 'poise_damaged', pipsLost: poiseResult.pipsLost });
@@ -241,7 +324,7 @@ export function playCard(state, uid) {
     }
   }
 
-  // 5. Energy & Card Draw (Second Wind)
+  // 5. Energy & Card Draw (Catch Your Breath)
   if (def.gainEnergy) {
     state.player.energy += def.gainEnergy;
     events.push({ type: 'energy_gained', amount: def.gainEnergy });
@@ -251,20 +334,26 @@ export function playCard(state, uid) {
     events.push({ type: 'cards_drawn', count: drawn.length, exhaust: def.exhaust });
   }
 
-  // Comedic status message
-  if (events.some((e) => e.type === 'poise_broken')) {
-    state.statusMessage = 'POISE BROKEN! Varek trips on his own velvet cape — STUNNED (1.5× DMG)!';
-  } else if (def.id === 'riposte') {
-    state.statusMessage = `Riposte ready (+${def.block} Block)! If Varek swings, counter for 8 dmg & 1 Poise.`;
-  } else if (def.id === 'second_wind') {
-    state.statusMessage = 'Second Wind! Heroic theme music plays — drew 1 card & +1 Energy (Exhausted).';
-  } else if (def.id === 'sunder' && poiseAmount === 0 && !ctx.enemyBroken) {
-    state.statusMessage = 'Sunder dealt 6 dmg (Varek is just flexing — no Poise broken!).';
+  // Street Brawler status narration
+  if (triggeredEnrage) {
+    state.statusMessage = 'BEHOLD MY FINAL FLEX! Varek enrages (+3 STR) and resets Poise to 4!';
+  } else if (events.some((e) => e.type === 'poise_broken')) {
+    state.statusMessage = 'POISE BROKEN! Varek trips on his velvet cape — STUNNED (1.5× DMG)!';
+  } else if (def.id === 'bob_and_weave') {
+    state.statusMessage = `Bob & Weave ready (+${def.block} Block)! If Varek swings, counter-punch for 8 dmg & 1 Poise.`;
+  } else if (def.id === 'catch_your_breath') {
+    state.statusMessage = 'Caught your breath! Drew 1 card & gained +1 Energy (Exhausted).';
+  } else if (def.id === 'folding_chair') {
+    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
+    state.statusMessage = `CLANG! Folded a steel chair over Varek for ${dmgEvt.finalDamage} dmg & 2 Poise (Exhausted)!`;
+  } else if (def.id === 'trolley_charge') {
+    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
+    state.statusMessage = `CRASH! Shopping trolley nailed Varek for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise (Exhausted)!`;
   } else if (def.damage > 0) {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `${def.name} walloped Varek for ${dmgEvt.finalDamage} dmg${dmgEvt.boosted ? ' (1.5× Cape-Tangled!)' : ''}!`;
+    state.statusMessage = `One-Two Jab popped Varek for ${dmgEvt.finalDamage} dmg${dmgEvt.boosted ? ' (1.5× Cape-Tangled!)' : ''}!`;
   } else if (def.block > 0) {
-    state.statusMessage = `${def.name} raised +${def.block} Block against Varek's theatrics.`;
+    state.statusMessage = `Cone Block! Raised a roadwork cone for +${def.block} Block.`;
   }
 
   // Check Victory
@@ -294,31 +383,40 @@ export function beginEnemyTurn(state) {
   return [{ type: 'turn_ended', discardedCount }];
 }
 
-// Phase 2: resolve Varek's action (stun recovery, defend, or attack + riposte)
+// Phase 2: resolve Varek's action (stun recovery, Blinding Flex, or attack + Dazzled + counter-punch)
 export function resolveEnemyAction(state) {
   if (state.phase !== 'enemy') return [];
   const events = [];
 
   if (state.enemy.broken) {
-    // Boss was stunned! Skip their action and recover poise for next turn.
     state.enemy.broken = false;
     state.enemy.brokenDuringEnemyTurn = false;
     state.enemy.poise = state.enemy.maxPoise;
     state.enemy.intentIndex = (state.enemy.intentIndex + 1) % VAREK_INTENTS.length;
-    state.statusMessage = 'Varek untangles his cape, coughs nervously, and regains his Poise!';
+    state.statusMessage = 'Varek untangles his cape, glares furiously, and resets 4 Poise!';
     events.push({ type: 'enemy_stun_skipped' });
     return events;
   }
 
-  const intent = VAREK_INTENTS[state.enemy.intentIndex % VAREK_INTENTS.length];
+  const intent = getCurrentIntent(state);
 
   if (intent.type === 'defend') {
     state.enemy.block += intent.block;
-    state.statusMessage = `Varek strikes a ${intent.name} pose (+${intent.block} Block)! "BEHOLD!"`;
-    events.push({ type: 'enemy_block', amount: intent.block, intent });
+    if (intent.strengthGain > 0) {
+      state.enemy.strength += intent.strengthGain;
+    }
+    state.statusMessage = `Varek strikes ${intent.name}! +${intent.block} Block & +${intent.strengthGain} permanent STR!`;
+    events.push({
+      type: 'enemy_flex',
+      block: intent.block,
+      strengthGain: intent.strengthGain,
+      intent,
+    });
   } else if (intent.type === 'attack') {
-    let remaining = intent.damage;
+    const rawDamage = intent.totalDamage;
+    let remaining = rawDamage;
     let blocked = 0;
+
     if (state.player.block > 0) {
       blocked = Math.min(state.player.block, remaining);
       state.player.block -= blocked;
@@ -327,28 +425,43 @@ export function resolveEnemyAction(state) {
     }
 
     state.player.hp = Math.max(0, state.player.hp - remaining);
+
+    let addedDazzled = false;
+    if (intent.addsDazzled) {
+      shuffleIntoDiscard(state, 'dazzled');
+      addedDazzled = true;
+    }
+
     events.push({
       type: 'enemy_attack',
       intent,
-      rawDamage: intent.damage,
+      rawDamage,
       blocked,
       hpLost: remaining,
+      addedDazzled,
     });
 
     if (state.player.hp <= 0) {
       state.phase = 'defeat';
-      state.statusMessage = `Flattened by Varek’s ${intent.name}! He begins a victory monologue.`;
+      state.statusMessage = `Flattened by ${intent.name}! Varek begins a 20-minute victory speech.`;
       events.push({ type: 'defeat' });
       return events;
     }
 
-    // Resolve Riposte counter-strikes if player survived the attack
+    // Resolve Bob & Weave counter-punches if player survived the attack
     if (state.player.riposteStacks > 0) {
       const stacks = state.player.riposteStacks;
+      let anyEnrage = false;
       for (let i = 0; i < stacks; i += 1) {
         if (state.enemy.hp <= 0) break;
         const dmgResult = applyDamageToEnemy(state, 8);
-        const poiseResult = applyPoiseBreak(state, 1, true);
+        if (dmgResult.triggeredEnrage) {
+          anyEnrage = true;
+          events.push({ type: 'enemy_enraged' });
+        }
+        const poiseResult = dmgResult.triggeredEnrage
+          ? { brokenNow: false, pipsLost: 0 }
+          : applyPoiseBreak(state, 1, true);
         events.push({
           type: 'riposte_counter',
           ...dmgResult,
@@ -359,20 +472,22 @@ export function resolveEnemyAction(state) {
 
       if (state.enemy.hp <= 0) {
         state.phase = 'victory';
-        state.statusMessage = 'Your Riposte bonked Varek right out of Nambour!';
+        state.statusMessage = 'Your Bob & Weave counter-punch KO’d Varek right off the citadel!';
         events.push({ type: 'victory' });
         return events;
       }
 
-      if (state.enemy.broken) {
-        state.statusMessage = 'Riposte interrupted his monologue and SHATTERED Varek’s Poise!';
+      if (anyEnrage) {
+        state.statusMessage = 'BEHOLD MY FINAL FLEX! Your counter-punch triggered Varek’s Phase 2 Enrage!';
+      } else if (state.enemy.broken) {
+        state.statusMessage = 'Bob & Weave counter-punch clocked Varek and SHATTERED all 4 Poise!';
       } else {
-        state.statusMessage = `Riposte zinged Varek mid-speech (${stacks > 1 ? `${stacks}× ` : ''}8 dmg & Poise)!`;
+        state.statusMessage = `Bob & Weave counter-punched Varek (${stacks > 1 ? `${stacks}× ` : ''}8 dmg & 1 Poise)${addedDazzled ? ' · +1 Dazzled!' : ''}`;
       }
     } else if (remaining === 0) {
-      state.statusMessage = `Blocked all ${intent.damage} dmg from ${intent.name}! Varek looks offended.`;
+      state.statusMessage = `Full-Blocked ${intent.name}!${addedDazzled ? ' (1 Dazzled shuffled into discard!)' : ' Varek looks offended.'}`;
     } else {
-      state.statusMessage = `Varek’s ${intent.name} hit for ${remaining} HP${blocked > 0 ? ` (${blocked} blocked)` : ''}!`;
+      state.statusMessage = `${intent.name} dealt ${remaining} HP${blocked > 0 ? ` (${blocked} blocked)` : ''}${addedDazzled ? ' & shuffled Dazzled!' : '!'}`;
     }
   }
 
@@ -395,25 +510,36 @@ export function startNextPlayerTurn(state) {
   const nextIntent = getCurrentIntent(state);
   if (state.enemy.broken) {
     state.statusMessage = `Turn ${state.turn} — Varek’s cape is tangled! All attacks deal 1.5× DMG!`;
-  } else if (nextIntent.vulnerableToPoise) {
-    state.statusMessage = `Turn ${state.turn} — Pompous Haymaker! He’s gloating — break his Poise!`;
+  } else if (nextIntent.warning) {
+    state.statusMessage = `⚠ Turn ${state.turn} — CATACLYSMIC POSE-DOWN (${nextIntent.totalDamage} DMG)! Full-Block or Break Poise!`;
   } else if (nextIntent.type === 'defend') {
-    state.statusMessage = `Turn ${state.turn} — Varek prepares Flex of Vanity (+12 Block).`;
+    state.statusMessage = `Turn ${state.turn} — Varek prepares Blinding Flex (+14 Block & +3 STR)!`;
+  } else if (nextIntent.addsDazzled) {
+    state.statusMessage = `Turn ${state.turn} — Over-Oiled Lariat (${nextIntent.totalDamage} DMG + Dazzled incoming)!`;
   } else {
-    state.statusMessage = `Turn ${state.turn} — Varek winds up ${nextIntent.name} (${nextIntent.tag})!`;
+    state.statusMessage = `Turn ${state.turn} — Varek telegraphs ${nextIntent.name} (${nextIntent.tag})!`;
   }
 
   return [{ type: 'player_turn_started', drawnCount: drawn.length }];
 }
 
-// Dev sandbox helpers (Phase 1 combat testing only — no GPS/maps/bloodlines)
+// Dev sandbox helpers (Phase 1.5 combat testing only — no GPS/maps/bloodlines)
 export function devForcePoiseBreak(state) {
   if (state.phase !== 'player' || state.enemy.broken) return null;
   state.enemy.poise = 0;
   state.enemy.broken = true;
   state.stats.poiseBreaks += 1;
-  state.statusMessage = 'DEV: Poise shattered! Varek trips on his cape (1.5× DMG)!';
+  state.statusMessage = 'DEV: All 4 Poise shattered! Varek trips on his cape (1.5× DMG)!';
   return [{ type: 'poise_broken' }];
+}
+
+export function devTriggerEnrage(state) {
+  if (state.phase !== 'player' || state.enemy.enraged) return null;
+  state.enemy.hp = Math.min(state.enemy.hp, ENEMY_ENRAGE_HP);
+  const fired = checkPhase2Enrage(state);
+  if (!fired) return null;
+  state.statusMessage = 'DEV: BEHOLD MY FINAL FLEX! +3 STR & Poise reset to 4!';
+  return [{ type: 'enemy_enraged' }];
 }
 
 export function devRefillEnergy(state) {

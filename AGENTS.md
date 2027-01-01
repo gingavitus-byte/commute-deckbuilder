@@ -2,6 +2,7 @@
 
 ## 1. Core Concept & Non-Negotiables
 - **Genre:** Single-player, arrival-based GPS tactical deckbuilder (*Slay the Spire* combat) with generational permadeath (*Rogue Legacy* bloodlines).
+- **Hero Combat Style:** 80s Retro Action-Cartoon Street Brawler (*Rocky* / *Streets of Rage* vibe meets 80s sword-and-sorcery cartoon). The hero fights bare-knuckle, with kicks/grapples, and improvised street props (folding chairs, traffic cones, shopping trolleys, milk crates). Never give the hero bladed weapons.
 - **No Live Walking Map:** NEVER build a live GPS walking map with a moving avatar. The primary screen is an atmospheric **Arrival Encounter Card** triggered when the player opens the app in a new location cell. Maps only exist as a stylized parchment **Territory Ledger**.
 - **Anti-Grind Philosophy:** Progression is driven by tactical builds, card synergies, and Poise-breaking—never stat-grinding or HP sponges.
 

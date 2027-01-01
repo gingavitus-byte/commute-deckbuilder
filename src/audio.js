@@ -1,4 +1,5 @@
-// Procedural Web Audio API SFX synthesizer — zero external audio files.
+// Procedural Web Audio API SFX synthesizer — 80s Street Brawler & Improvised Metal Props
+// Zero external audio files.
 
 const STORAGE_KEY = 'commute_deckbuilder_muted';
 
@@ -50,7 +51,7 @@ class SoundEngine {
     return buffer;
   }
 
-  // Soft parchment rustle / whoosh on card draw
+  // Soft card deal whoosh
   cardDraw(delay = 0) {
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -77,7 +78,7 @@ class SoundEngine {
     src.stop(now + 0.14);
   }
 
-  // Crisp parchment snap when selecting a card
+  // Crisp card select tap
   cardSelect() {
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -98,104 +99,245 @@ class SoundEngine {
     osc.stop(now + 0.06);
   }
 
-  // Steel blade slash for Strike / Sunder
-  attackSlash(heavy = false) {
+  // Bare-knuckle boxing punch ("One-Two Jab" double tap or single counter-punch)
+  punchHit(doubleTap = true) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const hits = doubleTap ? [0, 0.09] : [0];
+
+    hits.forEach((offset, idx) => {
+      const now = ctx.currentTime + offset;
+      // Snappy leather-knuckle slap
+      const noise = ctx.createBufferSource();
+      noise.buffer = this._noiseBuffer(ctx, 0.09);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 1500 : 1900, now);
+      bp.frequency.exponentialRampToValueAtTime(420, now + 0.08);
+      bp.Q.value = 1.2;
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime(0.2, now + 0.008);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.09);
+
+      // Meaty boxing thud
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(idx === 0 ? 185 : 210, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.11);
+
+      const oGain = ctx.createGain();
+      oGain.gain.setValueAtTime(0.26, now);
+      oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+      osc.connect(oGain);
+      oGain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    });
+  }
+
+  // Iconic steel Folding Chair metallic CLANG!
+  chairClang() {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Metallic hiss
+    // Sharp metallic smack burst
     const noise = ctx.createBufferSource();
-    noise.buffer = this._noiseBuffer(ctx, heavy ? 0.24 : 0.16);
+    noise.buffer = this._noiseBuffer(ctx, 0.22);
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(2800, now);
+    hp.Q.value = 0.9;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.28, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+    noise.connect(hp);
+    hp.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.22);
+
+    // Inharmonic steel-sheet ringing partials (classic wrestling folding chair clang!)
+    const partials = [
+      { f: 392, amp: 0.2, dur: 0.44, type: 'square' },
+      { f: 618, amp: 0.16, dur: 0.42, type: 'triangle' },
+      { f: 994, amp: 0.14, dur: 0.36, type: 'sawtooth' },
+      { f: 1585, amp: 0.11, dur: 0.28, type: 'triangle' },
+      { f: 2410, amp: 0.08, dur: 0.2, type: 'sine' },
+    ];
+    partials.forEach(({ f, amp, dur, type }) => {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.965, now + dur);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = f;
+      bp.Q.value = 4.5;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(amp, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+      osc.connect(bp);
+      bp.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    });
+
+    // Heavy low impact punch beneath the clang
+    const thump = ctx.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(140, now);
+    thump.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+    const tGain = ctx.createGain();
+    tGain.gain.setValueAtTime(0.32, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    thump.connect(tGain);
+    tGain.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.25);
+  }
+
+  // Shopping Trolley rattle + massive metallic wire-frame CRASH-CLANG!
+  trolleyCrash() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Quick wheel/wire rattle lead-in (3 short metallic clicks)
+    [0, 0.045, 0.09].forEach((offset, i) => {
+      const t = now + offset;
+      const click = ctx.createOscillator();
+      click.type = 'triangle';
+      click.frequency.setValueAtTime(920 + i * 180, t);
+      click.frequency.exponentialRampToValueAtTime(440, t + 0.035);
+      const cGain = ctx.createGain();
+      cGain.gain.setValueAtTime(0.11, t);
+      cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+      click.connect(cGain);
+      cGain.connect(ctx.destination);
+      click.start(t);
+      click.stop(t + 0.045);
+    });
+
+    // Main trolley slam + wire-basket crash at +0.11s
+    const hit = now + 0.11;
+    const crashNoise = ctx.createBufferSource();
+    crashNoise.buffer = this._noiseBuffer(ctx, 0.36);
 
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(heavy ? 1800 : 2600, now);
-    bp.frequency.exponentialRampToValueAtTime(heavy ? 480 : 900, now + (heavy ? 0.22 : 0.14));
-    bp.Q.value = 1.8;
+    bp.frequency.setValueAtTime(1850, hit);
+    bp.frequency.exponentialRampToValueAtTime(520, hit + 0.32);
+    bp.Q.value = 0.7;
 
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.001, now);
-    nGain.gain.linearRampToValueAtTime(heavy ? 0.22 : 0.16, now + 0.015);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.23 : 0.15));
+    nGain.gain.setValueAtTime(0.32, hit);
+    nGain.gain.exponentialRampToValueAtTime(0.001, hit + 0.34);
 
-    noise.connect(bp);
+    crashNoise.connect(bp);
     bp.connect(nGain);
     nGain.connect(ctx.destination);
-    noise.start(now);
-    noise.stop(now + (heavy ? 0.24 : 0.16));
+    crashNoise.start(hit);
+    crashNoise.stop(hit + 0.36);
 
-    // Low impact punch
-    const osc = ctx.createOscillator();
-    osc.type = heavy ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(heavy ? 175 : 230, now);
-    osc.frequency.exponentialRampToValueAtTime(heavy ? 46 : 68, now + (heavy ? 0.22 : 0.14));
+    // Wire-basket metallic ring partials
+    [470, 745, 1180, 1890, 2760].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, hit);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.94, hit + 0.42);
 
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = heavy ? 420 : 620;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.12 - idx * 0.015, hit);
+      gain.gain.exponentialRampToValueAtTime(0.0008, hit + 0.4 - idx * 0.04);
 
-    const oGain = ctx.createGain();
-    oGain.gain.setValueAtTime(heavy ? 0.26 : 0.18, now);
-    oGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.24 : 0.15));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(hit);
+      osc.stop(hit + 0.44);
+    });
 
-    osc.connect(lp);
-    lp.connect(oGain);
-    oGain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + (heavy ? 0.25 : 0.16));
+    // Heavy trolley collision sub-boom
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(130, hit);
+    sub.frequency.exponentialRampToValueAtTime(36, hit + 0.3);
+    const sGain = ctx.createGain();
+    sGain.gain.setValueAtTime(0.34, hit);
+    sGain.gain.exponentialRampToValueAtTime(0.001, hit + 0.32);
+    sub.connect(sGain);
+    sGain.connect(ctx.destination);
+    sub.start(hit);
+    sub.stop(hit + 0.34);
   }
 
-  // Metallic buckler/iron block clang
+  // Cone Block / guard brace thud + metallic block clang
   blockClang() {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    const freqs = [520, 795, 1340];
+    const freqs = [310, 540, 880];
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       osc.type = idx === 0 ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(f, now);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.96, now + 0.28);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.92, now + 0.2);
 
       const gain = ctx.createGain();
-      const peak = idx === 0 ? 0.14 : idx === 1 ? 0.09 : 0.05;
+      const peak = idx === 0 ? 0.16 : idx === 1 ? 0.09 : 0.05;
       gain.gain.setValueAtTime(peak, now);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.26 - idx * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.2 - idx * 0.03);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.3);
+      osc.stop(now + 0.22);
     });
   }
 
-  // Crisp riposte parry + counter ring
-  riposteTrigger() {
+  // Bob & Weave slip whoosh + counter-punch crack
+  counterPunch() {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(880, now);
-    osc.frequency.exponentialRampToValueAtTime(1480, now + 0.07);
-    osc.frequency.exponentialRampToValueAtTime(660, now + 0.22);
+    const whoosh = ctx.createBufferSource();
+    whoosh.buffer = this._noiseBuffer(ctx, 0.09);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(600, now);
+    bp.frequency.exponentialRampToValueAtTime(1800, now + 0.07);
+    const wGain = ctx.createGain();
+    wGain.gain.setValueAtTime(0.11, now);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    whoosh.connect(bp);
+    bp.connect(wGain);
+    wGain.connect(ctx.destination);
+    whoosh.start(now);
+    whoosh.stop(now + 0.09);
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.25);
-
-    this.attackSlash(false);
+    this.punchHit(false);
   }
 
-  // Amber crystal crack when losing 1-2 poise pips (not yet broken)
+  // Amber poise pip crack
   poiseCrack() {
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -216,13 +358,12 @@ class SoundEngine {
     osc.stop(now + 0.15);
   }
 
-  // Bassy Poise-shatter boom + glass/amber shard shimmer
+  // Bassy Poise-shatter boom + shard shimmer
   poiseBreak() {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Deep sub-bass drop
     const sub = ctx.createOscillator();
     sub.type = 'sine';
     sub.frequency.setValueAtTime(145, now);
@@ -237,7 +378,6 @@ class SoundEngine {
     sub.start(now);
     sub.stop(now + 0.58);
 
-    // Mid distortion punch
     const punch = ctx.createOscillator();
     punch.type = 'sawtooth';
     punch.frequency.setValueAtTime(220, now);
@@ -258,7 +398,6 @@ class SoundEngine {
     punch.start(now);
     punch.stop(now + 0.38);
 
-    // Crystalline shatter noise burst
     const shatter = ctx.createBufferSource();
     shatter.buffer = this._noiseBuffer(ctx, 0.32);
 
@@ -276,7 +415,6 @@ class SoundEngine {
     shatter.start(now);
     shatter.stop(now + 0.32);
 
-    // Golden bell overtone
     [987, 1480].forEach((freq, i) => {
       const bell = ctx.createOscillator();
       bell.type = 'triangle';
@@ -291,8 +429,8 @@ class SoundEngine {
     });
   }
 
-  // Second Wind golden chime + breeze
-  secondWind() {
+  // Catch Your Breath energetic chime
+  catchBreath() {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -343,7 +481,6 @@ class SoundEngine {
     osc.stop(now + 0.32);
   }
 
-  // Subtle turn end / button click
   turnEnd() {
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -364,7 +501,77 @@ class SoundEngine {
     osc.stop(now + 0.11);
   }
 
-  // Victory gothic brass chord
+  dazzledSparkle() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    [1046.5, 1318.5, 1567.98, 2093.0].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.045);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now + i * 0.045);
+      gain.gain.linearRampToValueAtTime(0.09, now + i * 0.045 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.045 + 0.22);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.045);
+      osc.stop(now + i * 0.045 + 0.24);
+    });
+  }
+
+  enrageRoar() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const roar = ctx.createOscillator();
+    roar.type = 'sawtooth';
+    roar.frequency.setValueAtTime(72, now);
+    roar.frequency.exponentialRampToValueAtTime(138, now + 0.22);
+    roar.frequency.exponentialRampToValueAtTime(54, now + 0.65);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(280, now);
+    lp.frequency.exponentialRampToValueAtTime(980, now + 0.2);
+    lp.frequency.exponentialRampToValueAtTime(220, now + 0.65);
+
+    const rGain = ctx.createGain();
+    rGain.gain.setValueAtTime(0.001, now);
+    rGain.gain.linearRampToValueAtTime(0.28, now + 0.06);
+    rGain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+
+    roar.connect(lp);
+    lp.connect(rGain);
+    rGain.connect(ctx.destination);
+    roar.start(now);
+    roar.stop(now + 0.7);
+
+    [146.83, 220.0, 293.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + 0.08 + i * 0.03);
+
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 1100;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.09, now + 0.08 + i * 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.72);
+
+      osc.connect(filt);
+      filt.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + 0.08 + i * 0.03);
+      osc.stop(now + 0.75);
+    });
+  }
+
   victory() {
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -387,7 +594,6 @@ class SoundEngine {
     });
   }
 
-  // Defeat somber toll
   defeat() {
     const ctx = this._ensureContext();
     if (!ctx) return;

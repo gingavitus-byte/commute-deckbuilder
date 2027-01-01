@@ -1,4 +1,4 @@
-/* 1980s Retro Sword-and-Sorcery Saturday Morning Cartoon — Phase 1 Combat Sandbox */
+/* Phase 1.5: 1980s Retro Sword-and-Sorcery — Expanded Boss Arena & Transparent Floating Player Bar */
 
 :root {
   --sky-indigo: #241938;
@@ -20,10 +20,11 @@
   --cyan: #3ec5e8;
   --cyan-bright: #b6f3ff;
   --cyan-deep: #156e8f;
-  --block-steel: #5894c4;
-  --block-bright: #9bd6ff;
+  --status-magenta: #d447b8;
+  --glass-bg: rgba(15, 10, 24, 0.45);
+  --glass-strong: rgba(15, 10, 24, 0.62);
   --text-light: #fff6e4;
-  --text-dim: #d2c1d6;
+  --text-dim: #dac8e0;
   --font-serif: 'Cinzel', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
@@ -75,26 +76,22 @@ body {
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse 115% 28% at 50% 44%, rgba(232, 139, 58, 0.42) 0%, rgba(232, 139, 58, 0.12) 48%, transparent 78%),
-    radial-gradient(circle at 14% 58%, rgba(62, 197, 232, 0.14) 0%, transparent 38%),
     linear-gradient(
       180deg,
       var(--sky-indigo) 0%,
-      var(--sky-violet) 34%,
-      #6a3346 47%,
-      #341e42 62%,
-      #1e1430 100%
+      var(--sky-violet) 46%,
+      #341e42 74%,
+      #1b122c 100%
     );
   overflow: hidden;
 }
 
-/* Subtle vintage cel-film grain */
 .battle-shell::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.05;
+  opacity: 0.045;
   background-image: radial-gradient(rgba(255, 240, 200, 0.9) 0.5px, transparent 0.5px);
   background-size: 5px 5px;
   z-index: 0;
@@ -118,7 +115,7 @@ body {
   }
 }
 
-/* Screen shake on Poise Break / Heavy Impact */
+/* Screen Shake */
 .battle-shell.shake-heavy {
   animation: screenShakeHeavy 460ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
@@ -144,43 +141,41 @@ body {
   80% { transform: translate3d(-2px, 1px, 0); }
 }
 
-/* Top Header Bar — Riveted Bronze Trim */
+/* Slim Top Utility Bar (36px) */
 .top-bar {
-  flex: 0 0 auto;
-  height: 44px;
-  padding: 6px 12px 4px;
+  flex: 0 0 36px;
+  padding: 3px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(180deg, rgba(24, 15, 39, 0.92) 0%, rgba(36, 25, 56, 0.72) 100%);
-  border-bottom: 2px solid var(--bronze);
-  box-shadow: 0 2px 0 var(--ink);
+  background: rgba(20, 12, 34, 0.88);
+  border-bottom: 1.5px solid rgba(201, 155, 59, 0.65);
 }
 
 .top-left,
 .top-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .turn-badge {
   font-family: var(--font-serif);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.1em;
   color: var(--bronze-bright);
-  padding: 3px 9px;
+  padding: 2px 7px;
   border: 1.5px solid var(--bronze);
   border-radius: 4px;
-  background: linear-gradient(180deg, #3c2552 0%, #241636 100%);
-  box-shadow: 0 2px 0 var(--ink), inset 0 1px 0 rgba(242, 204, 114, 0.35);
-  text-shadow: 0 1.5px 0 var(--ink);
+  background: rgba(48, 28, 68, 0.85);
+  box-shadow: 0 1.5px 0 var(--ink);
+  text-shadow: 0 1px 0 var(--ink);
 }
 
 .encounter-stamp {
   font-family: var(--font-serif);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--horizon-gold);
@@ -189,23 +184,23 @@ body {
 }
 
 .icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(180deg, #3e2854 0%, #251738 100%);
   border: 1.5px solid var(--bronze);
-  border-radius: 6px;
+  border-radius: 5px;
   color: var(--parchment);
   cursor: pointer;
-  box-shadow: 0 2px 0 var(--ink), inset 0 1px 0 rgba(242, 204, 114, 0.3);
+  box-shadow: 0 1.5px 0 var(--ink);
   transition: filter 140ms ease, transform 100ms ease;
 }
 
 .icon-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .icon-btn:active {
@@ -217,8 +212,8 @@ body {
 }
 
 .dev-dot {
-  width: 28px;
-  height: 28px;
+  width: 25px;
+  height: 25px;
   opacity: 0.65;
 }
 
@@ -230,7 +225,7 @@ body {
 }
 
 .dev-glyph {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1;
 }
 
@@ -239,33 +234,31 @@ body {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 5px;
+  padding: 5px 8px;
   background: #1b122b;
-  border-bottom: 2px solid var(--bronze);
-  box-shadow: 0 2px 0 var(--ink);
+  border-bottom: 1.5px solid var(--bronze);
 }
 
 .dev-label {
   font-family: var(--font-serif);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: var(--cyan);
-  margin-right: 2px;
 }
 
 .dev-chip {
   flex: 1;
-  padding: 5px 6px;
+  padding: 4px 4px;
   font-family: var(--font-sans);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--parchment);
   background: linear-gradient(180deg, #432859 0%, #2a183b 100%);
   border: 1.5px solid var(--bronze);
   border-radius: 4px;
-  box-shadow: 0 2px 0 var(--ink);
+  box-shadow: 0 1.5px 0 var(--ink);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -275,228 +268,327 @@ body {
   background: var(--bronze-dark);
 }
 
-/* Enemy Arena */
-.enemy-arena {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 9px 14px 7px;
+/* Slim Compact Top Boss HUD (~66px total — never crowds boss artwork) */
+.boss-hud {
+  flex: 0 0 auto;
+  padding: 5px 10px 6px;
+  background: linear-gradient(180deg, rgba(28, 17, 45, 0.94) 0%, rgba(36, 22, 54, 0.86) 100%);
+  border-bottom: 2px solid var(--bronze);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
-/* Visible Enemy Intent Banner — Bold Cel-Shaded Ribbon */
-.intent-banner {
+.boss-hud-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 11px;
-  border-radius: 7px;
-  border: 2px solid var(--bronze);
-  background: linear-gradient(180deg, #b82d32 0%, #7d1a24 100%);
-  box-shadow:
-    0 3px 0 var(--ink),
-    inset 0 1px 0 rgba(255, 190, 175, 0.38);
-  min-height: 44px;
-  transition: border-color 220ms ease, background 220ms ease;
+  gap: 6px;
+  min-height: 19px;
 }
 
-.intent-banner.intent-defend {
-  border-color: var(--bronze-bright);
-  background: linear-gradient(180deg, #2d5d8c 0%, #1c395c 100%);
-  box-shadow:
-    0 3px 0 var(--ink),
-    inset 0 1px 0 rgba(182, 243, 255, 0.35);
-}
-
-.intent-banner.intent-stunned {
-  border-color: var(--horizon-gold);
-  background: linear-gradient(180deg, #c96f1d 0%, #833f10 100%);
-  animation: stunPulse 1.4s ease-in-out infinite;
-}
-
-@keyframes stunPulse {
-  0%, 100% { box-shadow: 0 3px 0 var(--ink), 0 0 12px rgba(232, 139, 58, 0.45); }
-  50% { box-shadow: 0 3px 0 var(--ink), 0 0 24px rgba(247, 190, 99, 0.8); }
-}
-
-.intent-left {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.intent-icon {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffe3ba;
-  filter: drop-shadow(0 1.5px 0 var(--ink));
-}
-
-.intent-defend .intent-icon {
-  color: var(--cyan-bright);
-}
-
-.intent-stunned .intent-icon {
-  color: #fff2a6;
-}
-
-.intent-icon svg {
-  width: 22px;
-  height: 22px;
-}
-
-.intent-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.intent-kicker {
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  color: rgba(255, 242, 214, 0.82);
-  line-height: 1.1;
-  text-shadow: 0 1px 0 var(--ink);
-}
-
-.intent-name {
+.enemy-name {
+  margin: 0;
   font-family: var(--font-serif);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
-  color: #ffffff;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  color: var(--parchment);
   text-shadow: 0 1.5px 0 var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.intent-right {
+.boss-badges {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
-  gap: 2px;
 }
 
-.intent-value {
-  font-size: 13px;
+.boss-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: #fff5db;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1.5px 0 var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 1.5px 0 var(--ink);
+  text-shadow: 0 1px 0 var(--ink);
 }
 
-.intent-defend .intent-value {
+.enraged-badge {
+  background: linear-gradient(180deg, #ff7a33 0%, #c93636 100%);
+  color: #fff6d1;
+  border-color: var(--horizon-gold);
+}
+
+.str-badge {
+  background: linear-gradient(180deg, #c93636 0%, #7f1b24 100%);
+  color: #ffe285;
+  border-color: var(--horizon-amber);
+}
+
+.block-badge {
+  background: linear-gradient(180deg, #2b6796 0%, #173a59 100%);
+  color: #ffffff;
+  border-color: var(--cyan);
+}
+
+.block-badge svg {
+  width: 10px;
+  height: 10px;
   color: var(--cyan-bright);
 }
 
-.intent-stunned .intent-value {
-  color: #fff3b0;
-  font-size: 11px;
-}
-
-.intent-subtag {
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  color: var(--ink);
-  background: linear-gradient(180deg, #ffd36e 0%, var(--horizon-amber) 100%);
-  border: 1.5px solid var(--ink);
-  border-radius: 3px;
-  padding: 1px 5px;
-}
-
-/* Riveted Antique Bronze Boss Portrait Frame */
-.enemy-frame {
+/* Slim Cel-Shaded HP Bars */
+.hp-track {
   position: relative;
   width: 100%;
+  height: 18px;
+  border-radius: 5px;
+  background: rgba(18, 10, 30, 0.85);
+  border: 1.5px solid var(--bronze);
+  overflow: hidden;
+  box-shadow: 0 1.5px 0 var(--ink), inset 0 2px 4px rgba(0, 0, 0, 0.75);
+}
+
+.hp-trail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: rgba(247, 190, 99, 0.82);
+  transition: width 520ms ease-out 110ms;
+}
+
+.hp-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hp-fill::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  height: 30%;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.enemy-hp-fill {
+  background: linear-gradient(180deg, var(--crimson-bright) 0%, var(--crimson) 55%, var(--crimson-deep) 100%);
+}
+
+.player-hp-fill {
+  background: linear-gradient(180deg, #df4545 0%, var(--crimson) 58%, #851d24 100%);
+}
+
+/* Subtle 50% HP Enrage Threshold Notch on Boss HP Bar */
+.hp-half-marker {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(255, 232, 143, 0.55);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.bar-label {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 1.5px 0 var(--ink), 0 0 4px rgba(0, 0, 0, 0.9);
+}
+
+/* Slim 4-Pip Poise Bar */
+.poise-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(20, 12, 34, 0.72);
+  border: 1.5px solid rgba(201, 155, 59, 0.72);
+}
+
+.poise-title {
+  font-family: var(--font-serif);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--horizon-gold);
+  text-shadow: 0 1px 0 var(--ink);
+  flex-shrink: 0;
+}
+
+.poise-pips {
+  flex: 1;
+  display: flex;
+  gap: 5px;
+}
+
+.poise-pip {
+  flex: 1;
+  height: 9px;
+  border-radius: 2.5px;
+  border: 1.5px solid var(--ink);
+  background: #140c21;
+  transition: transform 220ms ease, background 220ms ease, box-shadow 220ms ease;
+}
+
+.poise-pip.active {
+  background: linear-gradient(180deg, #ffe285 0%, var(--horizon-amber) 62%, #b55814 100%);
+  box-shadow: 0 0 8px rgba(232, 139, 58, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.poise-pip.shattering {
+  animation: pipShatter 420ms ease-out;
+}
+
+@keyframes pipShatter {
+  0% { transform: scale(1.28); background: #fff7cf; }
+  45% { transform: scale(0.85) rotate(-5deg); opacity: 0.9; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.poise-status {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--parchment);
+  text-shadow: 0 1px 0 var(--ink);
+  flex-shrink: 0;
+}
+
+.poise-status.broken {
+  color: #ffe285;
+}
+
+/* Expanded Boss Arena / Battlefield (~58–60% of 844px viewport) */
+.boss-battlefield {
+  position: relative;
   flex: 1 1 auto;
-  min-height: 162px;
-  max-height: 244px;
-  border-radius: 9px;
-  border: 3px solid var(--bronze);
+  min-height: 0;
+  margin: 5px 8px 0;
+  border-radius: 10px;
+  border: 2.5px solid var(--bronze);
   background: #241938;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   box-shadow:
-    0 4px 0 var(--ink),
-    0 12px 26px rgba(10, 5, 22, 0.72),
-    inset 0 0 0 2px var(--ink),
-    inset 0 0 0 4px rgba(242, 204, 114, 0.4);
-  transition: transform 200ms ease, filter 220ms ease;
+    0 3px 0 var(--ink),
+    inset 0 0 0 1.5px var(--ink),
+    inset 0 0 0 3px rgba(242, 204, 114, 0.35);
+  transition: border-color 220ms ease, box-shadow 220ms ease;
 }
 
-.enemy-frame.is-broken {
+.boss-battlefield.is-enraged {
+  border-color: var(--horizon-amber);
+  box-shadow:
+    0 3px 0 var(--ink),
+    0 0 22px rgba(232, 139, 58, 0.55),
+    inset 0 0 0 1.5px var(--ink),
+    inset 0 0 0 3px rgba(255, 165, 80, 0.65);
+}
+
+.boss-battlefield.is-broken {
   border-color: var(--horizon-gold);
   box-shadow:
-    0 4px 0 var(--ink),
-    0 0 26px rgba(232, 139, 58, 0.6),
-    inset 0 0 0 2px var(--ink),
-    inset 0 0 0 4px rgba(247, 190, 99, 0.75);
+    0 3px 0 var(--ink),
+    0 0 26px rgba(247, 190, 99, 0.68),
+    inset 0 0 0 1.5px var(--ink),
+    inset 0 0 0 3px rgba(247, 190, 99, 0.75);
 }
 
-.enemy-frame.is-broken .enemy-portrait {
-  filter: saturate(0.75) brightness(0.88) hue-rotate(-8deg);
+.boss-battlefield.is-broken .enemy-portrait {
+  filter: saturate(0.72) brightness(0.86) hue-rotate(-8deg);
 }
 
-.enemy-frame.enemy-lunge {
+.boss-battlefield.enemy-lunge {
   animation: enemyLunge 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes enemyLunge {
   0% { transform: scale(1) translateY(0); }
-  30% { transform: scale(1.06) translateY(12px); }
+  30% { transform: scale(1.04) translateY(10px); }
   100% { transform: scale(1) translateY(0); }
 }
 
-.enemy-frame.enemy-recoil {
+.boss-battlefield.enemy-recoil {
   animation: enemyRecoil 240ms ease-out;
 }
 
 @keyframes enemyRecoil {
   0% { transform: translateX(0); }
-  25% { transform: translateX(-7px) scale(0.985); }
+  25% { transform: translateX(-6px) scale(0.99); }
   65% { transform: translateX(5px); }
   100% { transform: translateX(0); }
 }
 
 .enemy-portrait {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 18%;
+  object-position: center 10%;
   display: block;
+  z-index: 0;
   transition: filter 220ms ease;
 }
 
-.enemy-vignette {
+/* Soft edge scrim only at extreme top/bottom so the middle showcase stays vibrant & clear */
+.battlefield-scrim {
   position: absolute;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(36, 25, 56, 0.14) 0%, transparent 48%, rgba(23, 14, 38, 0.92) 100%);
+    linear-gradient(
+      180deg,
+      rgba(22, 12, 36, 0.38) 0%,
+      transparent 16%,
+      transparent 70%,
+      rgba(16, 9, 28, 0.52) 100%
+    );
 }
 
-/* Raised Riveted Antique Bronze Corner Bolts */
+/* Riveted Antique Bronze Corner Bolts */
 .bronze-rivets {
   position: absolute;
   inset: 6px;
   pointer-events: none;
-  z-index: 4;
+  z-index: 5;
 }
 
 .rivet {
   position: absolute;
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: radial-gradient(circle at 32% 30%, #fff1b8 0%, var(--bronze) 52%, var(--bronze-dark) 100%);
   border: 1.5px solid var(--ink);
@@ -508,81 +600,170 @@ body {
 .rivet.bl { bottom: 0; left: 0; }
 .rivet.br { bottom: 0; right: 0; }
 
-.enemy-block-badge {
-  position: absolute;
-  top: 10px;
-  right: 18px;
-  z-index: 5;
-  display: inline-flex;
+/* Floating Intent Overlay at Top of Boss Battlefield */
+.battlefield-top-overlay {
+  position: relative;
+  z-index: 4;
+  padding: 8px 14px 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  background: linear-gradient(180deg, #2b6796 0%, #173a59 100%);
-  border: 2px solid var(--cyan);
-  border-radius: 6px;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 0 var(--ink), 0 0 12px rgba(62, 197, 232, 0.45);
-  text-shadow: 0 1px 0 var(--ink);
+  gap: 5px;
 }
 
-.enemy-block-badge svg {
-  width: 14px;
-  height: 14px;
+.intent-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1.5px solid var(--bronze);
+  background: rgba(132, 24, 34, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 2.5px 0 var(--ink), 0 4px 14px rgba(0, 0, 0, 0.45);
+  min-height: 36px;
+  transition: border-color 200ms ease, background 200ms ease;
+}
+
+.intent-banner.intent-defend {
+  border-color: var(--cyan);
+  background: rgba(24, 62, 102, 0.78);
+}
+
+.intent-banner.intent-warning {
+  border-color: var(--horizon-gold);
+  background: rgba(164, 24, 28, 0.86);
+  animation: warningPulse 1.15s ease-in-out infinite;
+}
+
+@keyframes warningPulse {
+  0%, 100% { box-shadow: 0 2.5px 0 var(--ink), 0 0 12px rgba(239, 87, 87, 0.65); }
+  50% { box-shadow: 0 2.5px 0 var(--ink), 0 0 24px rgba(255, 198, 92, 0.92); }
+}
+
+.intent-banner.intent-stunned {
+  border-color: var(--horizon-gold);
+  background: rgba(168, 86, 18, 0.82);
+  animation: stunPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes stunPulse {
+  0%, 100% { box-shadow: 0 2.5px 0 var(--ink), 0 0 12px rgba(232, 139, 58, 0.45); }
+  50% { box-shadow: 0 2.5px 0 var(--ink), 0 0 22px rgba(247, 190, 99, 0.82); }
+}
+
+.intent-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.intent-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffe3ba;
+  filter: drop-shadow(0 1.5px 0 var(--ink));
+}
+
+.intent-defend .intent-icon {
   color: var(--cyan-bright);
 }
 
-.enemy-broken-ribbon {
-  position: absolute;
-  top: 10px;
-  left: 18px;
-  z-index: 5;
-  padding: 3px 9px;
-  background: linear-gradient(180deg, #ffd36e 0%, var(--horizon-amber) 100%);
-  border: 2px solid var(--ink);
-  border-radius: 5px;
+.intent-warning .intent-icon {
+  color: #ffe57a;
+}
+
+.intent-stunned .intent-icon {
+  color: #fff2a6;
+}
+
+.intent-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.intent-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.intent-kicker {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: rgba(255, 242, 214, 0.82);
+  line-height: 1.05;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.intent-name {
   font-family: var(--font-serif);
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1.5px 2px var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.intent-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+}
+
+.intent-value {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #fff5db;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1.5px 2px var(--ink);
+}
+
+.intent-defend .intent-value {
+  color: var(--cyan-bright);
+}
+
+.intent-stunned .intent-value {
+  color: #fff3b0;
+  font-size: 10.5px;
+}
+
+.intent-subtag {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: linear-gradient(180deg, #ffe285 0%, var(--horizon-amber) 100%);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+.enemy-broken-ribbon {
+  padding: 2px 9px;
+  background: linear-gradient(180deg, #ffd36e 0%, var(--horizon-amber) 100%);
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  font-family: var(--font-serif);
+  font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--ink);
   box-shadow: 0 2px 0 var(--ink);
-}
-
-.enemy-title-scrim {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3;
-  padding: 18px 16px 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.enemy-name {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: var(--parchment);
-  text-shadow: 0 2px 0 var(--ink), 0 3px 8px rgba(0, 0, 0, 0.9);
-  line-height: 1.15;
-}
-
-.enemy-subtitle {
-  margin: 2px 0 0;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--horizon-gold);
-  text-shadow: 0 1.5px 0 var(--ink);
 }
 
 .enemy-hit-flash {
@@ -603,12 +784,16 @@ body {
   animation: hitFlash 480ms ease-out;
 }
 
+.enemy-hit-flash.flash-enrage {
+  background: radial-gradient(circle at 50% 45%, rgba(255, 196, 80, 0.95), rgba(201, 54, 54, 0.72));
+  animation: hitFlash 640ms ease-out;
+}
+
 @keyframes hitFlash {
   0% { opacity: 0.9; }
   100% { opacity: 0; }
 }
 
-/* Poise shatter radial burst */
 .poise-burst {
   position: absolute;
   inset: 0;
@@ -627,167 +812,35 @@ body {
   100% { opacity: 0; transform: scale(1.65); }
 }
 
-/* Enemy Vitals: Crimson Cel HP Bar + Amber Poise Pips */
-.enemy-vitals {
+/* Completely Transparent Floating Middle Player Stats Overlay (No Opaque Bar!) */
+.battlefield-bottom-overlay {
+  position: relative;
+  z-index: 4;
+  padding: 0 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  background: transparent;
 }
 
-.hp-track {
-  position: relative;
-  width: 100%;
-  height: 23px;
-  border-radius: 6px;
-  background: #1a1029;
-  border: 2px solid var(--bronze);
-  overflow: hidden;
-  box-shadow: 0 2px 0 var(--ink), inset 0 2px 5px rgba(0, 0, 0, 0.75);
-}
-
-.hp-trail {
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  background: rgba(247, 190, 99, 0.8);
-  transition: width 520ms ease-out 110ms;
-}
-
-.hp-fill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Crisp 80s cel-animation specular highlight band */
-.hp-fill::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  right: 2px;
-  height: 32%;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.24);
-}
-
-.enemy-hp-fill {
-  background: linear-gradient(180deg, var(--crimson-bright) 0%, var(--crimson) 55%, var(--crimson-deep) 100%);
-}
-
-.player-hp-fill {
-  background: linear-gradient(180deg, #df4545 0%, var(--crimson) 58%, #851d24 100%);
-}
-
-.bar-label {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-  text-shadow: 0 1.5px 0 var(--ink), 0 0 4px rgba(0, 0, 0, 0.8);
-}
-
-/* Poise Pips Bar — Riveted Bronze Housing */
-.poise-row {
+.player-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #2d1d45 0%, #1d1330 100%);
-  border: 2px solid var(--bronze);
-  box-shadow: 0 2px 0 var(--ink);
-}
-
-.poise-title {
-  font-family: var(--font-serif);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: var(--horizon-gold);
-  text-shadow: 0 1px 0 var(--ink);
-  flex-shrink: 0;
-}
-
-.poise-pips {
-  flex: 1;
-  display: flex;
-  gap: 6px;
-}
-
-.poise-pip {
-  flex: 1;
-  height: 12px;
-  border-radius: 3px;
-  border: 1.5px solid var(--ink);
-  background: #140c21;
-  position: relative;
-  overflow: hidden;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
-  transition: transform 220ms ease, background 220ms ease, box-shadow 220ms ease;
-}
-
-.poise-pip.active {
-  background: linear-gradient(180deg, #ffe285 0%, var(--horizon-amber) 62%, #b55814 100%);
-  border-color: var(--ink);
-  box-shadow: 0 0 10px rgba(232, 139, 58, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-
-.poise-pip.shattering {
-  animation: pipShatter 420ms ease-out;
-}
-
-@keyframes pipShatter {
-  0% { transform: scale(1.25); background: #fff7cf; }
-  45% { transform: scale(0.85) rotate(-5deg); opacity: 0.9; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-.poise-status {
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  font-variant-numeric: tabular-nums;
-  color: var(--parchment);
-  text-shadow: 0 1px 0 var(--ink);
-  flex-shrink: 0;
-}
-
-.poise-status.broken {
-  color: #ffe285;
-}
-
-/* Player Vitals & Glowing Arcane Cyan Energy Crystal */
-.player-bar {
-  flex: 0 0 auto;
-  padding: 8px 14px 6px;
-  border-top: 2px solid var(--bronze);
-  background: linear-gradient(180deg, rgba(36, 22, 56, 0.9) 0%, rgba(28, 17, 45, 0.55) 100%);
-  box-shadow: inset 0 1px 0 rgba(242, 204, 114, 0.3);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  background: transparent;
+  border: none;
+  padding: 0;
 }
 
 .energy-orb {
   position: relative;
-  width: 56px;
-  height: 56px;
-  flex: 0 0 56px;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 0 12px rgba(62, 197, 232, 0.65)) drop-shadow(0 3px 0 var(--ink));
+  filter: drop-shadow(0 0 12px rgba(62, 197, 232, 0.72)) drop-shadow(0 3px 0 var(--ink));
   transition: filter 180ms ease, opacity 180ms ease;
 }
 
@@ -839,96 +892,109 @@ body {
 
 .energy-value {
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 900;
   color: #ffffff;
-  text-shadow: 0 2px 0 var(--ink), 0 0 8px rgba(19, 11, 30, 0.8);
+  text-shadow: 0 2px 0 var(--ink), 0 0 8px rgba(19, 11, 30, 0.85);
   font-variant-numeric: tabular-nums;
 }
 
 .energy-max {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: #dffaff;
   text-shadow: 0 1.5px 0 var(--ink);
   margin-left: 1px;
 }
 
+/* Semi-Transparent Dark-Glass Player Vitals Pill */
 .player-vitals {
   position: relative;
   flex: 1;
   min-width: 0;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  border: 1.5px solid rgba(201, 155, 59, 0.88);
+  box-shadow: 0 2px 0 rgba(19, 11, 30, 0.85);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .player-hp-track {
-  height: 22px;
+  height: 18px;
+  background: rgba(15, 10, 24, 0.58);
 }
 
 .player-statuses {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 22px;
+  gap: 5px;
+  min-height: 19px;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 5px;
-  font-size: 11px;
+  gap: 3px;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  font-size: 10px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 1.5px 0 var(--ink);
+  text-shadow: 0 1.5px 2px var(--ink);
+  box-shadow: 0 1.5px 0 rgba(19, 11, 30, 0.8);
 }
 
 .block-pill {
-  background: rgba(24, 16, 40, 0.78);
-  border: 1.5px solid rgba(155, 214, 255, 0.45);
-  color: var(--text-dim);
+  background: rgba(15, 10, 24, 0.52);
+  border: 1.5px solid rgba(155, 214, 255, 0.55);
+  color: #eaf6ff;
   transition: all 180ms ease;
 }
 
 .block-pill.has-block {
-  background: linear-gradient(180deg, #2b6796 0%, #1a4163 100%);
+  background: rgba(34, 98, 146, 0.82);
   border-color: var(--cyan-bright);
   color: #ffffff;
 }
 
 .block-pill svg {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   color: var(--cyan);
 }
 
 .riposte-pill {
-  background: linear-gradient(180deg, #c96f1d 0%, #864010 100%);
+  background: rgba(194, 104, 26, 0.86);
   border: 1.5px solid var(--horizon-gold);
   color: #fff6df;
 }
 
+/* Floating Semi-Transparent Crimson/Bronze End Turn Button */
 .end-turn-btn {
   flex: 0 0 auto;
-  min-width: 94px;
-  height: 48px;
-  padding: 0 12px;
+  min-width: 88px;
+  height: 46px;
+  padding: 0 10px;
   border-radius: 8px;
   border: 2px solid var(--bronze-bright);
-  background: linear-gradient(180deg, var(--crimson-bright) 0%, var(--crimson) 55%, var(--crimson-deep) 100%);
+  background: linear-gradient(180deg, rgba(226, 68, 68, 0.9) 0%, rgba(145, 24, 34, 0.92) 100%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   color: #ffffff;
   font-family: var(--font-serif);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  text-shadow: 0 1.5px 0 var(--ink);
+  text-shadow: 0 1.5px 2px var(--ink);
   cursor: pointer;
   box-shadow:
-    0 3px 0 var(--ink),
+    0 2.5px 0 var(--ink),
     inset 0 1px 0 rgba(255, 224, 180, 0.45);
   transition: transform 100ms ease, filter 140ms ease, opacity 140ms ease;
 }
@@ -943,40 +1009,40 @@ body {
 }
 
 .end-turn-btn:disabled {
-  background: #2f2342;
-  border-color: var(--bronze-dark);
+  background: rgba(34, 24, 52, 0.65);
+  border-color: rgba(201, 155, 59, 0.5);
   color: var(--text-dim);
   cursor: not-allowed;
   box-shadow: 0 2px 0 var(--ink);
 }
 
-/* Tactical Mid-Conduit — Riveted Bronze Bar Directly Above Hand */
+/* Floating Semi-Transparent Dark-Glass Conduit Pill */
 .conduit {
-  flex: 0 0 auto;
-  height: 48px;
-  margin: 2px 14px 4px;
-  padding: 5px 11px;
+  height: 38px;
+  padding: 3px 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 7px;
-  background: linear-gradient(180deg, rgba(46, 28, 69, 0.92) 0%, rgba(27, 17, 43, 0.95) 100%);
-  border: 2px solid var(--bronze);
-  box-shadow: 0 2.5px 0 var(--ink), inset 0 1px 0 rgba(242, 204, 114, 0.28);
+  background: var(--glass-bg);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  border: 1.5px solid rgba(201, 155, 59, 0.85);
+  box-shadow: 0 2px 0 rgba(19, 11, 30, 0.85);
 }
 
 .combat-log {
   margin: 0;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.28;
-  color: var(--parchment);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.22;
+  color: #fff8ea;
   text-align: center;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-shadow: 0 1px 0 var(--ink);
+  text-shadow: 0 1.5px 3px var(--ink), 0 0 6px rgba(19, 11, 30, 0.9);
 }
 
 .play-prompt {
@@ -984,7 +1050,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .play-prompt-info {
@@ -995,19 +1061,20 @@ body {
 
 .selected-card-title {
   font-family: var(--font-serif);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--bronze-bright);
-  text-shadow: 0 1px 0 var(--ink);
+  text-shadow: 0 1.5px 2px var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .selected-card-meta {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-dim);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f0e4f5;
+  text-shadow: 0 1px 2px var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1015,17 +1082,17 @@ body {
 
 .play-btn {
   flex-shrink: 0;
-  padding: 7px 16px;
-  border-radius: 6px;
-  border: 2px solid var(--ink);
+  padding: 5px 14px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ink);
   background: linear-gradient(180deg, var(--cyan-bright) 0%, var(--cyan) 58%, var(--cyan-deep) 100%);
   color: var(--ink);
   font-family: var(--font-serif);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.1em;
   cursor: pointer;
-  box-shadow: 0 2px 0 var(--ink), 0 0 14px rgba(62, 197, 232, 0.55);
+  box-shadow: 0 2px 0 var(--ink), 0 0 12px rgba(62, 197, 232, 0.6);
   transition: transform 100ms ease, filter 120ms ease;
 }
 
@@ -1041,21 +1108,21 @@ body {
   cursor: not-allowed;
 }
 
-/* Fanned Adventure Card Hand Zone */
+/* Fanned Adventure Card Hand Zone (Cleanly Below Boss) */
 .hand-zone {
-  flex: 0 0 218px;
+  flex: 0 0 202px;
   position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 26px 8px 8px;
+  padding: 18px 8px 6px;
   overflow: visible;
 }
 
 .card-fan {
   position: relative;
   width: 100%;
-  height: 184px;
+  height: 176px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1067,7 +1134,7 @@ body {
   bottom: 4px;
   left: 50%;
   width: 92px;
-  height: 158px;
+  height: 154px;
   margin-left: -46px;
   border-radius: 9px;
   border: 2.5px solid var(--bronze);
@@ -1093,6 +1160,22 @@ body {
   overflow: visible;
 }
 
+/* Distinct Status Card Styling for "Dazzled" */
+.tarot-card[data-type='status'] {
+  border-color: var(--status-magenta);
+  background: linear-gradient(175deg, #f7d9f2 0%, #e7bce0 60%, #d298c9 100%);
+}
+
+.tarot-card[data-type='status'] .card-head {
+  background: linear-gradient(180deg, #681c59 0%, #3a1038 100%);
+  border-bottom-color: var(--status-magenta);
+}
+
+.tarot-card[data-type='status'] .card-art {
+  color: #fff18f;
+  background: linear-gradient(180deg, #4b1548 0%, #992a7e 65%, #e88b3a 100%);
+}
+
 .tarot-card.card-entering {
   animation: cardDeal 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: var(--deal-delay, 0ms);
@@ -1115,13 +1198,13 @@ body {
 }
 
 .tarot-card.selected {
-  transform: translate3d(var(--tx, 0px), -22px, 0) rotate(0deg) scale(1.12);
+  transform: translate3d(var(--tx, 0px), -18px, 0) rotate(0deg) scale(1.1);
   z-index: 30;
   border-color: var(--cyan);
   box-shadow:
     0 0 0 2px var(--ink),
-    0 0 24px rgba(62, 197, 232, 0.72),
-    0 18px 30px rgba(10, 5, 22, 0.85);
+    0 0 22px rgba(62, 197, 232, 0.72),
+    0 16px 28px rgba(10, 5, 22, 0.85);
 }
 
 .tarot-card.unplayable {
@@ -1158,7 +1241,6 @@ body {
   z-index: 3;
 }
 
-/* Counter-rotate the cost numeral inside the diamond crystal */
 .card-cost-num {
   transform: rotate(-45deg);
   display: inline-block;
@@ -1171,13 +1253,12 @@ body {
   box-shadow: 0 2px 5px rgba(10, 5, 22, 0.85);
 }
 
-/* Card Header Ribbon — Chiseled Bronze/Indigo Banner */
 .card-head {
-  padding: 5px 4px 4px 17px;
+  padding: 3px 4px 3px 16px;
   background: linear-gradient(180deg, #3c2254 0%, #241538 100%);
   border-radius: 6.5px 6.5px 0 0;
   border-bottom: 2px solid var(--bronze);
-  min-height: 26px;
+  min-height: 27px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1185,22 +1266,18 @@ body {
 
 .card-title {
   font-family: var(--font-serif);
-  font-size: 8.6px;
+  font-size: 8.1px;
   font-weight: 800;
   letter-spacing: 0.01em;
   color: #fff4d6;
   text-shadow: 0 1px 0 var(--ink);
   text-align: center;
-  line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.08;
 }
 
-/* Card Emblem Art Box — Cel-Shaded Sunset Backdrop */
 .card-art {
-  margin: 5px 6px 3px;
-  height: 44px;
+  margin: 4px 6px 3px;
+  height: 42px;
   border-radius: 5px;
   background: radial-gradient(circle at 50% 45%, #4a2545 0%, #241938 100%);
   border: 1.5px solid var(--ink);
@@ -1224,12 +1301,11 @@ body {
 }
 
 .card-art svg {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   filter: drop-shadow(0 2px 0 rgba(19, 11, 30, 0.85));
 }
 
-/* Card Rules Text — Crisp High-Contrast Comic/Sans on Warm Parchment */
 .card-body {
   flex: 1;
   padding: 2px 5px 2px;
@@ -1241,8 +1317,8 @@ body {
 
 .card-rules {
   margin: 0;
-  font-size: 9.4px;
-  line-height: 1.24;
+  font-size: 9.3px;
+  line-height: 1.22;
   font-weight: 700;
   color: var(--ink-text);
 }
@@ -1251,27 +1327,15 @@ body {
   font-weight: 800;
 }
 
-.val-dmg {
-  color: #b82020;
-}
-
-.val-block {
-  color: #165985;
-}
-
-.val-poise {
-  color: #b55407;
-}
-
+.val-dmg { color: #b82020; }
+.val-block { color: #165985; }
+.val-poise { color: #b55407; }
 .val-boost {
   color: #c25500;
   text-decoration: underline;
   text-decoration-thickness: 1.8px;
 }
-
-.val-gold {
-  color: #0e6f8c;
-}
+.val-gold { color: #0e6f8c; }
 
 .kw-exhaust {
   display: inline-block;
@@ -1284,7 +1348,6 @@ body {
   color: #8f1d24;
 }
 
-/* Card Footer Numeral + Gear Slot */
 .card-foot {
   padding: 3px 6px 4px;
   border-top: 1.5px solid rgba(122, 87, 25, 0.35);
@@ -1313,11 +1376,10 @@ body {
   color: #ffd3d3;
 }
 
-/* Deck Pile Footer — Riveted Bronze Trim */
+/* Deck Pile Footer (38px) */
 .pile-footer {
-  flex: 0 0 auto;
-  height: 42px;
-  padding: 4px 12px 7px;
+  flex: 0 0 38px;
+  padding: 3px 12px 5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1335,15 +1397,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px;
+  padding: 3px 9px;
   border-radius: 5px;
   border: 1.5px solid var(--bronze);
   background: linear-gradient(180deg, #3b2452 0%, #241638 100%);
   color: var(--parchment);
   cursor: pointer;
   font-family: var(--font-sans);
-  box-shadow: 0 2px 0 var(--ink);
-  transition: filter 140ms ease;
+  box-shadow: 0 1.5px 0 var(--ink);
 }
 
 .pile-btn:hover {
@@ -1352,14 +1413,14 @@ body {
 
 .pile-label {
   font-family: var(--font-serif);
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--text-dim);
 }
 
 .pile-count {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--cyan-bright);
@@ -1376,14 +1437,14 @@ body {
 
 .gear-caption {
   font-family: var(--font-serif);
-  font-size: 9px;
+  font-size: 8.8px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: rgba(242, 204, 114, 0.72);
   text-shadow: 0 1px 0 var(--ink);
 }
 
-/* Floating Numbers — Bold 80s Cartoon Impact Pop */
+/* Floating Combat Numbers */
 .float-layer {
   position: absolute;
   inset: 0;
@@ -1393,53 +1454,32 @@ body {
 }
 
 .player-float-layer {
-  inset: -14px 0 0 0;
+  inset: -16px 0 0 0;
 }
 
 .float-num {
   position: absolute;
   left: 50%;
-  top: 42%;
+  top: 40%;
   transform: translate(-50%, -50%);
   font-family: var(--font-serif);
-  font-size: 27px;
+  font-size: 28px;
   font-weight: 900;
   letter-spacing: 0.03em;
   white-space: nowrap;
   -webkit-text-stroke: 1.2px var(--ink);
-  text-shadow: 0 3px 0 var(--ink), 0 4px 12px rgba(0, 0, 0, 0.8);
-  animation: floatUp 880ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  text-shadow: 0 3px 0 var(--ink), 0 4px 12px rgba(0, 0, 0, 0.85);
+  animation: floatUp 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.float-num.dmg {
-  color: #ff6969;
-}
-
-.float-num.dmg-boost {
-  color: #ffe27a;
-  font-size: 32px;
-}
-
-.float-num.block {
-  color: var(--cyan-bright);
-  font-size: 22px;
-}
-
-.float-num.poise {
-  color: var(--horizon-gold);
-  font-size: 19px;
-}
-
-.float-num.stun {
-  color: #ffe27a;
-  font-size: 22px;
-  letter-spacing: 0.1em;
-}
-
-.float-num.player-dmg {
-  color: #ff6969;
-  font-size: 23px;
-}
+.float-num.dmg { color: #ff6969; }
+.float-num.dmg-boost { color: #ffe27a; font-size: 33px; }
+.float-num.block { color: var(--cyan-bright); font-size: 22px; }
+.float-num.poise { color: var(--horizon-gold); font-size: 19px; }
+.float-num.str { color: #ff9c54; font-size: 22px; }
+.float-num.status { color: #ff9cf0; font-size: 19px; }
+.float-num.stun { color: #ffe27a; font-size: 23px; letter-spacing: 0.1em; }
+.float-num.player-dmg { color: #ff6969; font-size: 23px; }
 
 @keyframes floatUp {
   0% {
@@ -1452,15 +1492,15 @@ body {
   }
   100% {
     opacity: 0;
-    transform: translate(calc(-50% + var(--fx, 0px)), -54px) scale(0.95);
+    transform: translate(calc(-50% + var(--fx, 0px)), -56px) scale(0.95);
   }
 }
 
-/* Poise Broken Callout Banner */
+/* Poise Broken Banner */
 .break-callout {
   position: absolute;
   left: 50%;
-  top: 34%;
+  top: 38%;
   transform: translate(-50%, -50%);
   z-index: 45;
   pointer-events: none;
@@ -1488,10 +1528,57 @@ body {
 }
 
 .break-callout-sub {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.12em;
   color: #ffffff;
+  text-shadow: 0 1.5px 0 var(--ink);
+}
+
+/* Phase 2 Enrage Comic Banner ("BEHOLD MY FINAL FLEX!") */
+.enrage-callout {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  transform: translate(-50%, -50%) rotate(-2deg);
+  z-index: 46;
+  pointer-events: none;
+  padding: 12px 18px;
+  border-radius: 9px;
+  border: 3px solid #ffe27a;
+  background: linear-gradient(180deg, #d93829 0%, #7d1522 100%);
+  box-shadow: 0 5px 0 var(--ink), 0 0 42px rgba(255, 130, 50, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  white-space: nowrap;
+  gap: 3px;
+  animation: enragePop 1620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.enrage-callout-kicker {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #ffd37a;
+  text-shadow: 0 1.5px 0 var(--ink);
+}
+
+.enrage-callout-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  text-shadow: 0 2.5px 0 var(--ink);
+}
+
+.enrage-callout-sub {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffe88f;
   text-shadow: 0 1.5px 0 var(--ink);
 }
 
@@ -1502,7 +1589,14 @@ body {
   100% { opacity: 0; transform: translate(-50%, -62%) scale(0.96); }
 }
 
-/* Modals (Victory / Defeat & Pile Inspector) — Riveted Bronze Plaque */
+@keyframes enragePop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.62) rotate(-5deg); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(-2deg); }
+  78% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(0.95) rotate(-1deg); }
+}
+
+/* Modals (Victory / Defeat & Pile Inspector) */
 .modal-backdrop {
   position: absolute;
   inset: 0;
@@ -1673,6 +1767,11 @@ body {
   border-radius: 6px;
   background: rgba(19, 11, 30, 0.58);
   border: 1.5px solid var(--bronze);
+}
+
+.pile-item-status {
+  border-color: var(--status-magenta);
+  background: rgba(94, 24, 82, 0.55);
 }
 
 .pile-item-left {

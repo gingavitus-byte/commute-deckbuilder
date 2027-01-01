@@ -1,4 +1,4 @@
-// Phase 1 UI Controller — Dark-Fantasy Tarot Combat Sandbox
+// Phase 1.5 UI Controller — Expanded Boss Battlefield + Rebalanced Overlord Mechanics
 
 import { sfx } from './audio.js';
 import {
@@ -7,6 +7,7 @@ import {
   createCombatState,
   devForcePoiseBreak,
   devRefillEnergy,
+  devTriggerEnrage,
   getCardContext,
   getCurrentIntent,
   playCard,
@@ -15,17 +16,22 @@ import {
 } from './combat.js';
 
 const INTENT_ICONS = {
-  attack: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+  attack: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M19 5L9 15"/>
-    <path d="M19 5l-2 7-6 6-3-3 6-6 5-4z" fill="currentColor" fill-opacity="0.18"/>
+    <path d="M19 5l-2 7-6 6-3-3 6-6 5-4z" fill="currentColor" fill-opacity="0.22"/>
     <path d="M5 13l6 6"/>
     <path d="M6.5 17.5L4 20"/>
   </svg>`,
-  defend: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z" fill="currentColor" fill-opacity="0.18"/>
+  warning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" fill="currentColor" fill-opacity="0.24"/>
+    <line x1="12" y1="9" x2="12" y2="13.5"/>
+    <circle cx="12" cy="17" r="1" fill="currentColor"/>
   </svg>`,
-  stunned: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-    <polygon points="12 2 14.8 8.8 22 9.5 16.5 14.2 18.2 21.4 12 17.6 5.8 21.4 7.5 14.2 2 9.5 9.2 8.8 12 2" fill="currentColor" fill-opacity="0.22"/>
+  defend: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3z" fill="currentColor" fill-opacity="0.22"/>
+  </svg>`,
+  stunned: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="12 2 14.8 8.8 22 9.5 16.5 14.2 18.2 21.4 12 17.6 5.8 21.4 7.5 14.2 2 9.5 9.2 8.8 12 2" fill="currentColor" fill-opacity="0.26"/>
   </svg>`,
 };
 
@@ -35,6 +41,7 @@ const dom = {
   devToggle: document.getElementById('dev-toggle'),
   devBar: document.getElementById('dev-bar'),
   devBreakPoise: document.getElementById('dev-break-poise'),
+  devEnrage: document.getElementById('dev-enrage'),
   devEnergy: document.getElementById('dev-energy'),
   devWin: document.getElementById('dev-win'),
   devLose: document.getElementById('dev-lose'),
@@ -49,6 +56,8 @@ const dom = {
   intentValue: document.getElementById('intent-value'),
   intentSubtag: document.getElementById('intent-subtag'),
   enemyFrame: document.getElementById('enemy-frame'),
+  enemyEnragedBadge: document.getElementById('enemy-enraged-badge'),
+  enemyStrBadge: document.getElementById('enemy-str-badge'),
   enemyBlockBadge: document.getElementById('enemy-block-badge'),
   enemyBlockValue: document.getElementById('enemy-block-value'),
   enemyBrokenRibbon: document.getElementById('enemy-broken-ribbon'),
@@ -92,6 +101,7 @@ const dom = {
   exhaustCount: document.getElementById('exhaust-count'),
 
   breakCallout: document.getElementById('break-callout'),
+  enrageCallout: document.getElementById('enrage-callout'),
   endModal: document.getElementById('end-modal'),
   endPlaque: document.querySelector('.end-plaque'),
   endCrest: document.getElementById('end-modal-crest'),
@@ -126,7 +136,6 @@ function clearTimers() {
 
 function retriggerClass(el, className) {
   el.classList.remove(className);
-  // Force reflow so rapid triggers replay cleanly
   void el.offsetWidth;
   el.classList.add(className);
 }
@@ -137,7 +146,7 @@ function spawnFloat(container, text, variant, offsetX = 0) {
   el.textContent = text;
   el.style.setProperty('--fx', `${offsetX}px`);
   container.appendChild(el);
-  window.setTimeout(() => el.remove(), 920);
+  window.setTimeout(() => el.remove(), 940);
 }
 
 function triggerPoiseBreakJuice() {
@@ -153,6 +162,18 @@ function triggerPoiseBreakJuice() {
   }, 1260);
 }
 
+function triggerEnrageJuice() {
+  sfx.enrageRoar();
+  retriggerClass(dom.battleShell, 'shake-heavy');
+  retriggerClass(dom.enemyHitFlash, 'flash-enrage');
+
+  dom.enrageCallout.classList.remove('hidden');
+  retriggerClass(dom.enrageCallout, 'enrage-callout');
+  schedule(() => {
+    dom.enrageCallout.classList.add('hidden');
+  }, 1650);
+}
+
 function syncMuteUI() {
   dom.muteBtn.setAttribute('aria-pressed', String(sfx.muted));
   dom.iconSoundOn.classList.toggle('hidden', sfx.muted);
@@ -164,28 +185,44 @@ function renderEnemy() {
   const intent = getCurrentIntent(state);
 
   // Intent banner
-  dom.enemyIntent.className = `intent-banner intent-${intent.type}`;
-  dom.intentIcon.innerHTML = INTENT_ICONS[intent.type] || INTENT_ICONS.attack;
+  const bannerClasses = ['intent-banner', `intent-${intent.type}`];
+  if (intent.warning) bannerClasses.push('intent-warning');
+  dom.enemyIntent.className = bannerClasses.join(' ');
+  dom.intentIcon.innerHTML = intent.warning
+    ? INTENT_ICONS.warning
+    : (INTENT_ICONS[intent.type] || INTENT_ICONS.attack);
   dom.intentName.textContent = intent.name;
   dom.intentValue.textContent = intent.tag;
-  dom.intentSubtag.classList.toggle('hidden', !intent.vulnerableToPoise);
 
-  // Frame states
+  if (intent.subtag) {
+    dom.intentSubtag.textContent = intent.subtag;
+    dom.intentSubtag.classList.remove('hidden');
+  } else {
+    dom.intentSubtag.classList.add('hidden');
+  }
+
+  // Battlefield frame states
   dom.enemyFrame.classList.toggle('is-broken', enemy.broken);
+  dom.enemyFrame.classList.toggle('is-enraged', enemy.enraged);
   dom.enemyBrokenRibbon.classList.toggle('hidden', !enemy.broken);
 
-  // Enemy Block
+  // Boss mini HUD badges (Enraged, Strength, Block)
+  dom.enemyEnragedBadge.classList.toggle('hidden', !enemy.enraged);
+
+  dom.enemyStrBadge.classList.toggle('hidden', enemy.strength <= 0);
+  dom.enemyStrBadge.textContent = `+${enemy.strength} STR`;
+
   dom.enemyBlockBadge.classList.toggle('hidden', enemy.block <= 0);
   dom.enemyBlockValue.textContent = String(enemy.block);
 
-  // Enemy HP
+  // Enemy HP (130 max)
   const hpPct = (enemy.hp / enemy.maxHp) * 100;
   dom.enemyHpFill.style.width = `${hpPct}%`;
   dom.enemyHpTrail.style.width = `${hpPct}%`;
   dom.enemyHpText.textContent = `${enemy.hp} / ${enemy.maxHp} HP`;
   dom.enemyHpTrack.setAttribute('aria-valuenow', String(enemy.hp));
 
-  // Poise pips
+  // 4-Pip Poise bar
   const pips = dom.poisePips.querySelectorAll('.poise-pip');
   pips.forEach((pip, idx) => {
     const wasActive = pip.classList.contains('active');
@@ -235,12 +272,12 @@ function renderConduit() {
     const playable = canPlayCard(state, selected);
     dom.combatLog.classList.add('hidden');
     dom.playPrompt.classList.remove('hidden');
-    dom.selectedCardTitle.textContent = `${selected.def.name} (${selected.def.cost} Energy)`;
+    dom.selectedCardTitle.textContent = `${selected.def.name} (${selected.def.cost}⚡)`;
     dom.selectedCardMeta.textContent = playable
       ? `${selected.def.gearSlot}: ${selected.def.gearName} · Tap card or Play`
       : `Need ${selected.def.cost} Energy (have ${state.player.energy})`;
     dom.playSelectedBtn.disabled = !playable;
-    dom.playSelectedBtn.textContent = playable ? 'PLAY' : 'LOW ⚡';
+    dom.playSelectedBtn.textContent = playable ? (selected.def.id === 'dazzled' ? 'CLEAR' : 'PLAY') : 'LOW ⚡';
   } else {
     dom.playPrompt.classList.add('hidden');
     dom.combatLog.classList.remove('hidden');
@@ -291,7 +328,7 @@ function renderHand() {
     btn.setAttribute('aria-label', `${def.name}, ${def.cost} Energy`);
 
     const footerContent = isSelected
-      ? (playable ? '<span>TAP TO PLAY</span>' : '<span>INSUFFICIENT ENERGY</span>')
+      ? (playable ? (def.id === 'dazzled' ? '<span>TAP TO CLEAR</span>' : '<span>TAP TO PLAY</span>') : '<span>LOW ENERGY</span>')
       : `<span>${def.numeral}</span><span>${def.gearSlot}</span>`;
 
     btn.innerHTML = `
@@ -353,19 +390,33 @@ function renderAll() {
 
 function handleCardEvents(events) {
   let brokePoise = false;
+  let enragedNow = false;
 
   events.forEach((evt) => {
     switch (evt.type) {
+      case 'dazzled_cleared':
+        sfx.dazzledSparkle();
+        spawnFloat(dom.playerFloats, 'CLEARED!', 'block', 0);
+        break;
+
       case 'player_block':
         sfx.blockClang();
         spawnFloat(dom.playerFloats, `+${evt.amount} BLOCK`, 'block', 0);
         break;
 
       case 'enemy_damaged':
-        sfx.attackSlash(evt.heavy);
+        if (evt.sfxKind === 'chair') {
+          sfx.chairClang();
+          retriggerClass(dom.battleShell, 'shake-heavy');
+        } else if (evt.sfxKind === 'trolley') {
+          sfx.trolleyCrash();
+          retriggerClass(dom.battleShell, 'shake-heavy');
+        } else {
+          sfx.punchHit(true);
+          retriggerClass(dom.battleShell, 'shake-light');
+        }
         retriggerClass(dom.enemyHitFlash, 'flash-hit');
         retriggerClass(dom.enemyFrame, 'enemy-recoil');
-        retriggerClass(dom.battleShell, 'shake-light');
         if (evt.hpLost > 0) {
           spawnFloat(
             dom.enemyFloats,
@@ -382,7 +433,7 @@ function handleCardEvents(events) {
       case 'poise_damaged':
         if (!events.some((e) => e.type === 'poise_broken')) {
           sfx.poiseCrack();
-          spawnFloat(dom.enemyFloats, `-${evt.pipsLost} POISE`, 'poise', 36);
+          spawnFloat(dom.enemyFloats, `-${evt.pipsLost} POISE`, 'poise', 38);
         }
         break;
 
@@ -390,8 +441,12 @@ function handleCardEvents(events) {
         brokePoise = true;
         break;
 
+      case 'enemy_enraged':
+        enragedNow = true;
+        break;
+
       case 'energy_gained':
-        sfx.secondWind();
+        sfx.catchBreath();
         retriggerClass(dom.energyOrb, 'pulse');
         break;
 
@@ -410,7 +465,9 @@ function handleCardEvents(events) {
     }
   });
 
-  if (brokePoise) {
+  if (enragedNow) {
+    triggerEnrageJuice();
+  } else if (brokePoise) {
     triggerPoiseBreakJuice();
   }
 }
@@ -424,7 +481,6 @@ function onCardTap(uid) {
     if (canPlayCard(state, card)) {
       executePlayCard(uid);
     } else {
-      // Deselect if tapping unplayable card again
       state.selectedUid = null;
       renderConduit();
       renderHand();
@@ -451,10 +507,10 @@ function onEndTurn() {
   beginEnemyTurn(state);
   renderAll();
 
-  // Brief beat before Varek resolves his intent
   schedule(() => {
     const events = resolveEnemyAction(state);
     let brokeOnRiposte = false;
+    let enragedOnRiposte = false;
 
     events.forEach((evt) => {
       switch (evt.type) {
@@ -462,9 +518,13 @@ function onEndTurn() {
           spawnFloat(dom.enemyFloats, 'STUNNED', 'stun', 0);
           break;
 
-        case 'enemy_block':
+        case 'enemy_flex':
           sfx.blockClang();
-          spawnFloat(dom.enemyFloats, `+${evt.amount} BLOCK`, 'block', 0);
+          schedule(() => sfx.dazzledSparkle(), 130);
+          spawnFloat(dom.enemyFloats, `+${evt.block} BLK`, 'block', -28);
+          if (evt.strengthGain > 0) {
+            spawnFloat(dom.enemyFloats, `+${evt.strengthGain} STR`, 'str', 30);
+          }
           break;
 
         case 'enemy_attack':
@@ -472,29 +532,41 @@ function onEndTurn() {
           retriggerClass(dom.battleShell, evt.hpLost > 0 ? 'shake-heavy' : 'shake-light');
           sfx.enemyHit(evt.blocked > 0);
           if (evt.hpLost > 0) {
-            spawnFloat(dom.playerFloats, `-${evt.hpLost}`, 'player-dmg', -14);
+            spawnFloat(dom.playerFloats, `-${evt.hpLost}`, 'player-dmg', -18);
           }
           if (evt.blocked > 0) {
-            spawnFloat(dom.playerFloats, `BLK ${evt.blocked}`, 'block', 28);
+            spawnFloat(dom.playerFloats, `BLK ${evt.blocked}`, 'block', 26);
           }
+          if (evt.addedDazzled) {
+            schedule(() => {
+              sfx.dazzledSparkle();
+              spawnFloat(dom.playerFloats, '+1 DAZZLED!', 'status', 0);
+            }, 180);
+          }
+          break;
+
+        case 'enemy_enraged':
+          enragedOnRiposte = true;
           break;
 
         case 'riposte_counter':
           schedule(() => {
-            sfx.riposteTrigger();
+            sfx.counterPunch();
             retriggerClass(dom.enemyHitFlash, 'flash-hit');
             retriggerClass(dom.enemyFrame, 'enemy-recoil');
             spawnFloat(
               dom.enemyFloats,
-              `RIPOSTE -${evt.hpLost || evt.finalDamage}`,
+              `COUNTER -${evt.hpLost || evt.finalDamage}`,
               evt.boosted ? 'dmg-boost' : 'dmg',
               0
             );
-            if (evt.brokenNow) {
+            if (evt.triggeredEnrage) {
+              triggerEnrageJuice();
+            } else if (evt.brokenNow) {
               triggerPoiseBreakJuice();
             } else if (evt.pipsLost > 0) {
               sfx.poiseCrack();
-              spawnFloat(dom.enemyFloats, `-${evt.pipsLost} POISE`, 'poise', 34);
+              spawnFloat(dom.enemyFloats, `-${evt.pipsLost} POISE`, 'poise', 36);
             }
           }, 260);
           if (evt.brokenNow) brokeOnRiposte = true;
@@ -517,7 +589,14 @@ function onEndTurn() {
 
     if (state.phase === 'victory' || state.phase === 'defeat') return;
 
-    const nextTurnDelay = brokeOnRiposte ? 1050 : events.some((e) => e.type === 'riposte_counter') ? 780 : 620;
+    const nextTurnDelay = enragedOnRiposte
+      ? 1450
+      : brokeOnRiposte
+        ? 1050
+        : events.some((e) => e.type === 'riposte_counter')
+          ? 780
+          : 640;
+
     schedule(() => {
       const startEvents = startNextPlayerTurn(state);
       const drawEvt = startEvents.find((e) => e.type === 'player_turn_started');
@@ -535,6 +614,7 @@ function onEndTurn() {
 function resetBattle() {
   clearTimers();
   dom.breakCallout.classList.add('hidden');
+  dom.enrageCallout.classList.add('hidden');
   dom.pileModal.classList.add('hidden');
   state = createCombatState();
   animateNextDeal = true;
@@ -556,6 +636,7 @@ function openPileModal(title, note, cards, sortAlpha = false) {
   list.forEach((card) => {
     const li = document.createElement('li');
     li.className = 'pile-item';
+    if (card.def.type === 'status') li.classList.add('pile-item-status');
     li.innerHTML = `
       <div class="pile-item-left">
         <span class="pile-item-cost">${card.def.cost}</span>
@@ -600,6 +681,14 @@ dom.devBreakPoise.addEventListener('click', () => {
   }
 });
 
+dom.devEnrage.addEventListener('click', () => {
+  const evts = devTriggerEnrage(state);
+  if (evts) {
+    triggerEnrageJuice();
+    renderAll();
+  }
+});
+
 dom.devEnergy.addEventListener('click', () => {
   devRefillEnergy(state);
   retriggerClass(dom.energyOrb, 'pulse');
@@ -625,7 +714,7 @@ dom.drawPileBtn.addEventListener('click', () => {
 });
 
 dom.discardPileBtn.addEventListener('click', () => {
-  openPileModal('Discard Pile', 'Recently played or discarded cards.', state.discardPile, false);
+  openPileModal('Discard Pile', 'Recently played, discarded, or status cards.', state.discardPile, false);
 });
 
 dom.exhaustPileBtn.addEventListener('click', () => {
@@ -642,7 +731,6 @@ dom.pileModal.addEventListener('click', (e) => {
   }
 });
 
-// Tap empty battle area to deselect card
 dom.battleShell.addEventListener('click', () => {
   if (state.selectedUid) {
     state.selectedUid = null;
