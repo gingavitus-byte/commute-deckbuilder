@@ -65,6 +65,8 @@
           <h1 class="enemy-name">Varek, Overlord of Nambour</h1>
           <div class="boss-badges">
             <span id="enemy-enraged-badge" class="boss-mini-badge enraged-badge hidden">FINAL FLEX</span>
+            <span id="enemy-weak-badge" class="boss-mini-badge debuff-badge hidden">WEAK</span>
+            <span id="enemy-blind-badge" class="boss-mini-badge debuff-badge hidden">BLIND</span>
             <span id="enemy-str-badge" class="boss-mini-badge str-badge hidden">+0 STR</span>
             <span id="enemy-block-badge" class="boss-mini-badge block-badge hidden" aria-label="Enemy Block">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -130,9 +132,10 @@
           </div>
         </div>
 
-        <!-- Hit-Flash, Poise Burst & Floating Combat Numbers -->
+        <!-- Hit-Flash, Poise Burst, Comic Pop-Up Callout & Floating Combat Numbers -->
         <div id="enemy-hit-flash" class="enemy-hit-flash" aria-hidden="true"></div>
         <div id="poise-burst" class="poise-burst" aria-hidden="true"></div>
+        <div id="comic-callout" class="comic-callout hidden" aria-hidden="true">HUH?!</div>
         <div id="enemy-floats" class="float-layer" aria-hidden="true"></div>
 
         <!-- Completely Transparent Floating Middle Player Bar & Conduit Over Lower Arena -->
@@ -197,10 +200,10 @@
       <footer class="pile-footer">
         <button id="draw-pile-btn" class="pile-btn" type="button">
           <span class="pile-label">DRAW</span>
-          <span id="draw-count" class="pile-count">8</span>
+          <span id="draw-count" class="pile-count">10</span>
         </button>
 
-        <span class="gear-caption">12-CARD BRAWLER DECK</span>
+        <span class="gear-caption">14-CARD BRAWLER DECK</span>
 
         <div class="pile-right">
           <button id="discard-pile-btn" class="pile-btn" type="button">

@@ -1,4 +1,4 @@
-// Phase 1.5 Rebalanced Combat Engine — Varek, Overlord of Nambour
+// Phase 1.5 + Signature Dirty Moves Combat Engine — Varek, Overlord of Nambour
 
 import { createCardInstance, createStarterDeck, shuffle } from './cards.js';
 
@@ -45,7 +45,7 @@ export const VAREK_INTENTS = [
     strengthGain: 0,
     addsDazzled: false,
     warning: true,
-    detail: 'WARNING! Full-Block or Break Poise to survive!',
+    detail: 'WARNING! Full-Block, Break Poise, or Disrupt to survive!',
   },
 ];
 
@@ -82,6 +82,10 @@ export function createCombatState() {
       broken: false,
       brokenDuringEnemyTurn: false,
       enraged: false,
+      weak: false,
+      blind: false,
+      intentCancelled: false,
+      cancelledReason: null, // 'distracted' | 'throat_jab'
       intentIndex: 0,
     },
     drawPile: deck,
@@ -120,8 +124,36 @@ export function getCurrentIntent(state) {
     };
   }
 
+  if (state.enemy.intentCancelled) {
+    const isThroat = state.enemy.cancelledReason === 'throat_jab';
+    return {
+      id: 'cancelled',
+      name: isThroat ? 'Gasping For Air!' : 'Looking Behind!',
+      type: 'cancelled',
+      damage: 0,
+      totalDamage: 0,
+      block: 0,
+      strengthGain: 0,
+      addsDazzled: false,
+      warning: false,
+      tag: isThroat ? 'BUFF CANCELLED' : 'CONFUSED',
+      subtag: 'SKIP TURN',
+      detail: isThroat
+        ? 'Throat Jab ruined his dramatic flex!'
+        : 'Turned around looking for nothing!',
+    };
+  }
+
   const base = VAREK_INTENTS[state.enemy.intentIndex % VAREK_INTENTS.length];
-  const totalDamage = base.type === 'attack' ? base.damage + state.enemy.strength : 0;
+  let totalDamage = 0;
+
+  if (base.type === 'attack') {
+    const raw = base.damage + state.enemy.strength;
+    let mult = 1;
+    if (state.enemy.weak) mult *= 0.5;
+    if (state.enemy.blind) mult *= 0.5;
+    totalDamage = Math.floor(raw * mult);
+  }
 
   let tag = '';
   let subtag = null;
@@ -133,7 +165,13 @@ export function getCurrentIntent(state) {
     }
   } else {
     tag = `${totalDamage} DMG`;
-    if (base.warning) {
+    if (state.enemy.weak && state.enemy.blind) {
+      subtag = 'WEAK+BLIND';
+    } else if (state.enemy.blind) {
+      subtag = 'BLIND -50%';
+    } else if (state.enemy.weak) {
+      subtag = 'WEAK -50%';
+    } else if (base.warning) {
       subtag = '⚠ DANGER';
     } else if (base.addsDazzled) {
       subtag = '+1 DAZZLED';
@@ -155,6 +193,7 @@ export function getCardContext(state) {
   return {
     enemyBroken: state.enemy.broken,
     enemyAttacking: intent.type === 'attack',
+    enemyBuffing: intent.type === 'defend',
   };
 }
 
@@ -237,6 +276,8 @@ function applyPoiseBreak(state, basePoise, fromEnemyTurn = false) {
   if (state.enemy.poise === 0) {
     state.enemy.broken = true;
     state.enemy.brokenDuringEnemyTurn = fromEnemyTurn;
+    state.enemy.intentCancelled = false;
+    state.enemy.cancelledReason = null;
     state.stats.poiseBreaks += 1;
     return { brokenNow: true, pipsLost };
   }
@@ -277,6 +318,14 @@ export function playCard(state, uid) {
     return events;
   }
 
+  // 0. Slap of Disrespect strips ALL enemy Block BEFORE dealing damage
+  let strippedBlock = 0;
+  if (def.stripsAllBlock && state.enemy.block > 0) {
+    strippedBlock = state.enemy.block;
+    state.enemy.block = 0;
+    events.push({ type: 'enemy_block_stripped', amount: strippedBlock });
+  }
+
   // 1. Block gain
   if (def.block > 0) {
     state.player.block += def.block;
@@ -289,19 +338,39 @@ export function playCard(state, uid) {
     events.push({ type: 'counter_ready', stacks: state.player.riposteStacks });
   }
 
-  // 3. Damage
+  // 3. Signature Intent Cancellation ("What's That Behind You?" or "Throat Jab" vs Buff/Block)
+  let cancelledBuff = false;
+  if (def.cancelsIntent && !state.enemy.broken) {
+    state.enemy.intentCancelled = true;
+    state.enemy.cancelledReason = 'distracted';
+    events.push({ type: 'intent_cancelled', reason: 'distracted' });
+    events.push({ type: 'comic_callout', text: 'HUH?!' });
+  }
+
+  if (def.cancelBuffPoise && ctx.enemyBuffing && !state.enemy.broken) {
+    cancelledBuff = true;
+    state.enemy.intentCancelled = true;
+    state.enemy.cancelledReason = 'throat_jab';
+    events.push({ type: 'intent_cancelled', reason: 'throat_jab' });
+  }
+
+  // 4. Damage
   let triggeredEnrage = false;
   if (def.damage > 0) {
     const dmgResult = applyDamageToEnemy(state, def.damage);
     triggeredEnrage = dmgResult.triggeredEnrage;
+    const sfxMap = {
+      folding_chair: 'chair',
+      trolley_charge: 'trolley',
+      slap_of_disrespect: 'slap',
+      low_blow: 'low_blow',
+      throat_jab: 'dirty_jab',
+      crow_peck: 'dirty_jab',
+    };
     events.push({
       type: 'enemy_damaged',
       cardId: def.id,
-      sfxKind: def.id === 'folding_chair'
-        ? 'chair'
-        : def.id === 'trolley_charge'
-          ? 'trolley'
-          : 'punch',
+      sfxKind: sfxMap[def.id] || 'punch',
       ...dmgResult,
     });
     if (triggeredEnrage) {
@@ -309,10 +378,36 @@ export function playCard(state, uid) {
     }
   }
 
-  // 4. Poise Break (Folding Chair = 2 Poise; Trolley Charge = 2 Poise, or 3 Poise if attacking)
+  // 5. Signature Debuffs (Weak / Blind)
+  if (def.appliesWeak && state.enemy.hp > 0) {
+    state.enemy.weak = true;
+    events.push({ type: 'enemy_debuff', debuff: 'weak' });
+  }
+  if (def.appliesBlind && state.enemy.hp > 0) {
+    state.enemy.blind = true;
+    events.push({ type: 'enemy_debuff', debuff: 'blind' });
+  }
+
+  // 6. Signature Comic-Book Boss Callouts
+  if (state.enemy.hp > 0 && !triggeredEnrage) {
+    if (def.id === 'slap_of_disrespect') {
+      events.push({ type: 'comic_callout', text: strippedBlock > 0 ? 'MY GUARD!!' : 'HOW DARE YOU!' });
+    } else if (def.id === 'low_blow') {
+      events.push({ type: 'comic_callout', text: 'NOT COOL!' });
+    } else if (def.id === 'crow_peck') {
+      events.push({ type: 'comic_callout', text: 'MY EYES!' });
+    } else if (def.id === 'throat_jab') {
+      events.push({ type: 'comic_callout', text: cancelledBuff ? 'GACK!!' : 'COUGH!' });
+    }
+  }
+
+  // 7. Poise Break
   let poiseAmount = def.poiseBreak || 0;
   if (def.poiseBreakAttacking && ctx.enemyAttacking && !ctx.enemyBroken) {
     poiseAmount = def.poiseBreakAttacking;
+  }
+  if (cancelledBuff && def.cancelBuffPoise) {
+    poiseAmount += def.cancelBuffPoise;
   }
   if (poiseAmount > 0 && state.enemy.hp > 0 && !triggeredEnrage) {
     const poiseResult = applyPoiseBreak(state, poiseAmount, false);
@@ -324,7 +419,7 @@ export function playCard(state, uid) {
     }
   }
 
-  // 5. Energy & Card Draw (Catch Your Breath)
+  // 8. Energy & Card Draw (Catch Your Breath / What's That Behind You?)
   if (def.gainEnergy) {
     state.player.energy += def.gainEnergy;
     events.push({ type: 'energy_gained', amount: def.gainEnergy });
@@ -334,11 +429,29 @@ export function playCard(state, uid) {
     events.push({ type: 'cards_drawn', count: drawn.length, exhaust: def.exhaust });
   }
 
-  // Street Brawler status narration
+  // Street Brawler + Signature Dirty Move narration
   if (triggeredEnrage) {
     state.statusMessage = 'BEHOLD MY FINAL FLEX! Varek enrages (+3 STR) and resets Poise to 4!';
   } else if (events.some((e) => e.type === 'poise_broken')) {
     state.statusMessage = 'POISE BROKEN! Varek trips on his velvet cape — STUNNED (1.5× DMG)!';
+  } else if (def.id === 'slap_of_disrespect') {
+    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
+    state.statusMessage = strippedBlock > 0
+      ? `SLAP! Stripped ${strippedBlock} Block, dealt ${dmgEvt.finalDamage} dmg & broke 1 Poise!`
+      : `SLAP OF DISRESPECT! Dealt ${dmgEvt.finalDamage} dmg & broke 1 Poise!`;
+  } else if (def.id === 'whats_that') {
+    state.statusMessage = '"HUH?!" Varek turned around confused! Intent cancelled & drew 1 card (Exhausted).';
+  } else if (def.id === 'throat_jab') {
+    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
+    state.statusMessage = cancelledBuff
+      ? `GACK! Throat Jab dealt ${dmgEvt.finalDamage} dmg, cancelled Varek's Flex & broke 2 Poise!`
+      : `Throat Jab dealt ${dmgEvt.finalDamage} dmg (use on Blinding Flex to cancel & break 2 Poise!).`;
+  } else if (def.id === 'low_blow') {
+    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
+    state.statusMessage = `NOT COOL! Low Blow dealt ${dmgEvt.finalDamage} dmg, broke 2 Poise & applied Weak (-50% next atk)!`;
+  } else if (def.id === 'crow_peck') {
+    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
+    state.statusMessage = `"MY EYES!" The Crow Peck dealt ${dmgEvt.finalDamage} dmg & applied Blind (-50% next atk)!`;
   } else if (def.id === 'bob_and_weave') {
     state.statusMessage = `Bob & Weave ready (+${def.block} Block)! If Varek swings, counter-punch for 8 dmg & 1 Poise.`;
   } else if (def.id === 'catch_your_breath') {
@@ -383,7 +496,7 @@ export function beginEnemyTurn(state) {
   return [{ type: 'turn_ended', discardedCount }];
 }
 
-// Phase 2: resolve Varek's action (stun recovery, Blinding Flex, or attack + Dazzled + counter-punch)
+// Phase 2: resolve Varek's action (stunned, cancelled, Blinding Flex, or attack + Weak/Blind + Dazzled + counter-punch)
 export function resolveEnemyAction(state) {
   if (state.phase !== 'enemy') return [];
   const events = [];
@@ -391,10 +504,27 @@ export function resolveEnemyAction(state) {
   if (state.enemy.broken) {
     state.enemy.broken = false;
     state.enemy.brokenDuringEnemyTurn = false;
+    state.enemy.intentCancelled = false;
+    state.enemy.cancelledReason = null;
     state.enemy.poise = state.enemy.maxPoise;
     state.enemy.intentIndex = (state.enemy.intentIndex + 1) % VAREK_INTENTS.length;
     state.statusMessage = 'Varek untangles his cape, glares furiously, and resets 4 Poise!';
     events.push({ type: 'enemy_stun_skipped' });
+    return events;
+  }
+
+  if (state.enemy.intentCancelled) {
+    const wasThroat = state.enemy.cancelledReason === 'throat_jab';
+    state.enemy.intentCancelled = false;
+    state.enemy.cancelledReason = null;
+    state.enemy.intentIndex = (state.enemy.intentIndex + 1) % VAREK_INTENTS.length;
+    state.statusMessage = wasThroat
+      ? 'Varek wheezes and skips his Blinding Flex!'
+      : '"Hey, nobody’s back there!" Varek wasted his turn!';
+    events.push({
+      type: 'enemy_cancelled_skipped',
+      callout: wasThroat ? '*COUGH!*' : 'HUH?!',
+    });
     return events;
   }
 
@@ -414,6 +544,19 @@ export function resolveEnemyAction(state) {
     });
   } else if (intent.type === 'attack') {
     const rawDamage = intent.totalDamage;
+    const wasBlind = state.enemy.blind;
+    const wasWeak = state.enemy.weak;
+
+    // Consume Weak and Blind on this attack
+    state.enemy.weak = false;
+    state.enemy.blind = false;
+
+    if (wasBlind) {
+      events.push({ type: 'comic_callout', text: 'MY EYES!' });
+    } else if (wasWeak) {
+      events.push({ type: 'comic_callout', text: 'OOOF...' });
+    }
+
     let remaining = rawDamage;
     let blocked = 0;
 
@@ -439,6 +582,8 @@ export function resolveEnemyAction(state) {
       blocked,
       hpLost: remaining,
       addedDazzled,
+      wasBlind,
+      wasWeak,
     });
 
     if (state.player.hp <= 0) {
@@ -487,7 +632,8 @@ export function resolveEnemyAction(state) {
     } else if (remaining === 0) {
       state.statusMessage = `Full-Blocked ${intent.name}!${addedDazzled ? ' (1 Dazzled shuffled into discard!)' : ' Varek looks offended.'}`;
     } else {
-      state.statusMessage = `${intent.name} dealt ${remaining} HP${blocked > 0 ? ` (${blocked} blocked)` : ''}${addedDazzled ? ' & shuffled Dazzled!' : '!'}`;
+      const debuffNote = wasBlind ? ' (Blinded -50%!)' : wasWeak ? ' (Weakened -50%!)' : '';
+      state.statusMessage = `${intent.name} dealt ${remaining} HP${debuffNote}${blocked > 0 ? ` (${blocked} blocked)` : ''}${addedDazzled ? ' & shuffled Dazzled!' : '!'}`;
     }
   }
 
@@ -511,9 +657,9 @@ export function startNextPlayerTurn(state) {
   if (state.enemy.broken) {
     state.statusMessage = `Turn ${state.turn} — Varek’s cape is tangled! All attacks deal 1.5× DMG!`;
   } else if (nextIntent.warning) {
-    state.statusMessage = `⚠ Turn ${state.turn} — CATACLYSMIC POSE-DOWN (${nextIntent.totalDamage} DMG)! Full-Block or Break Poise!`;
+    state.statusMessage = `⚠ Turn ${state.turn} — CATACLYSMIC POSE-DOWN (${nextIntent.totalDamage} DMG)! Full-Block, Break, or Disrupt!`;
   } else if (nextIntent.type === 'defend') {
-    state.statusMessage = `Turn ${state.turn} — Varek prepares Blinding Flex (+14 Block & +3 STR)!`;
+    state.statusMessage = `Turn ${state.turn} — Blinding Flex (+14 Block & +3 STR)! Throat Jab cancels it!`;
   } else if (nextIntent.addsDazzled) {
     state.statusMessage = `Turn ${state.turn} — Over-Oiled Lariat (${nextIntent.totalDamage} DMG + Dazzled incoming)!`;
   } else {
@@ -528,6 +674,8 @@ export function devForcePoiseBreak(state) {
   if (state.phase !== 'player' || state.enemy.broken) return null;
   state.enemy.poise = 0;
   state.enemy.broken = true;
+  state.enemy.intentCancelled = false;
+  state.enemy.cancelledReason = null;
   state.stats.poiseBreaks += 1;
   state.statusMessage = 'DEV: All 4 Poise shattered! Varek trips on his cape (1.5× DMG)!';
   return [{ type: 'poise_broken' }];

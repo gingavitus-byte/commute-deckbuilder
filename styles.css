@@ -334,6 +334,12 @@ body {
   border-color: var(--horizon-amber);
 }
 
+.debuff-badge {
+  background: linear-gradient(180deg, #8e289c 0%, #4e1563 100%);
+  color: #ffe99c;
+  border-color: #f08ee6;
+}
+
 .block-badge {
   background: linear-gradient(180deg, #2b6796 0%, #173a59 100%);
   color: #ffffff;
@@ -647,6 +653,11 @@ body {
   border-color: var(--horizon-gold);
   background: rgba(168, 86, 18, 0.82);
   animation: stunPulse 1.4s ease-in-out infinite;
+}
+
+.intent-banner.intent-cancelled {
+  border-color: #f2cc72;
+  background: rgba(84, 42, 118, 0.84);
 }
 
 @keyframes stunPulse {
@@ -1160,6 +1171,53 @@ body {
   overflow: visible;
 }
 
+/* Distinct Gold/Crimson Signature Dirty Move Card Styling */
+.tarot-card[data-signature='true'] {
+  border: 2.5px solid #e03a3a;
+  background: linear-gradient(175deg, #fff5dc 0%, #f5e1b6 56%, #e7c686 100%);
+  box-shadow:
+    0 0 0 1.5px var(--ink),
+    0 0 12px rgba(232, 139, 58, 0.42),
+    0 8px 18px rgba(10, 5, 22, 0.78),
+    inset 0 0 0 1.5px rgba(201, 155, 59, 0.75);
+}
+
+.tarot-card[data-signature='true'] .card-head {
+  background: linear-gradient(180deg, #8b1822 0%, #4b101d 100%);
+  border-bottom: 2px solid var(--bronze-bright);
+  padding-top: 6px;
+}
+
+.tarot-card[data-signature='true'] .card-art {
+  color: #ffe78f;
+  background: linear-gradient(180deg, #631624 0%, #992228 58%, #d46528 100%);
+  border-color: var(--bronze-bright);
+}
+
+.tarot-card[data-signature='true'] .card-foot {
+  color: #7d1a22;
+  border-top-color: rgba(184, 34, 42, 0.35);
+}
+
+.signature-badge {
+  position: absolute;
+  top: -8px;
+  right: 5px;
+  z-index: 4;
+  padding: 1.5px 5px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #e23e3e 0%, #8f1722 100%);
+  border: 1.5px solid var(--bronze-bright);
+  color: #fff2b2;
+  font-family: var(--font-serif);
+  font-size: 6px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 var(--ink);
+  box-shadow: 0 1.5px 0 var(--ink);
+}
+
 /* Distinct Status Card Styling for "Dazzled" */
 .tarot-card[data-type='status'] {
   border-color: var(--status-magenta);
@@ -1336,6 +1394,7 @@ body {
   text-decoration-thickness: 1.8px;
 }
 .val-gold { color: #0e6f8c; }
+.val-sig { color: #9c1759; }
 
 .kw-exhaust {
   display: inline-block;
@@ -1772,6 +1831,42 @@ body {
 .pile-item-status {
   border-color: var(--status-magenta);
   background: rgba(94, 24, 82, 0.55);
+}
+
+.pile-item-signature {
+  border-color: var(--crimson-bright);
+  background: linear-gradient(90deg, rgba(118, 22, 34, 0.65) 0%, rgba(44, 22, 54, 0.65) 100%);
+}
+
+/* Comical Comic-Book Pop-Up Callout on Boss ("HUH?!", "MY EYES!", "NOT COOL!") */
+.comic-callout {
+  position: absolute;
+  top: 24%;
+  right: 14px;
+  z-index: 16;
+  pointer-events: none;
+  padding: 6px 13px;
+  border-radius: 12px 12px 12px 2px;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #fff8b8 0%, #ffe066 100%);
+  color: #b81a24;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: 0 1.5px 0 #ffffff;
+  box-shadow: 3px 4px 0 var(--ink), 0 0 18px rgba(255, 224, 102, 0.72);
+  transform-origin: bottom left;
+  animation: comicPop 1280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes comicPop {
+  0% { opacity: 0; transform: scale(0.35) rotate(-10deg); }
+  14% { opacity: 1; transform: scale(1.16) rotate(4deg); }
+  26% { opacity: 1; transform: scale(0.98) rotate(2deg); }
+  78% { opacity: 1; transform: scale(1) rotate(2deg); }
+  100% { opacity: 0; transform: translateY(-14px) scale(0.9) rotate(4deg); }
 }
 
 .pile-item-left {

@@ -1,4 +1,4 @@
-// Phase 1.5 UI Controller — Expanded Boss Battlefield + Rebalanced Overlord Mechanics
+// Phase 1.5 + Signature Dirty Moves UI Controller
 
 import { sfx } from './audio.js';
 import {
@@ -33,6 +33,11 @@ const INTENT_ICONS = {
   stunned: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
     <polygon points="12 2 14.8 8.8 22 9.5 16.5 14.2 18.2 21.4 12 17.6 5.8 21.4 7.5 14.2 2 9.5 9.2 8.8 12 2" fill="currentColor" fill-opacity="0.26"/>
   </svg>`,
+  cancelled: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.16"/>
+    <path d="M9.5 9.2a2.7 2.7 0 0 1 5.1.8c0 1.8-2.6 2.1-2.6 3.5"/>
+    <circle cx="12" cy="17" r="0.9" fill="currentColor"/>
+  </svg>`,
 };
 
 const dom = {
@@ -57,12 +62,15 @@ const dom = {
   intentSubtag: document.getElementById('intent-subtag'),
   enemyFrame: document.getElementById('enemy-frame'),
   enemyEnragedBadge: document.getElementById('enemy-enraged-badge'),
+  enemyWeakBadge: document.getElementById('enemy-weak-badge'),
+  enemyBlindBadge: document.getElementById('enemy-blind-badge'),
   enemyStrBadge: document.getElementById('enemy-str-badge'),
   enemyBlockBadge: document.getElementById('enemy-block-badge'),
   enemyBlockValue: document.getElementById('enemy-block-value'),
   enemyBrokenRibbon: document.getElementById('enemy-broken-ribbon'),
   enemyHitFlash: document.getElementById('enemy-hit-flash'),
   poiseBurst: document.getElementById('poise-burst'),
+  comicCallout: document.getElementById('comic-callout'),
   enemyFloats: document.getElementById('enemy-floats'),
   enemyHpTrack: document.querySelector('.enemy-hp-track'),
   enemyHpFill: document.getElementById('enemy-hp-fill'),
@@ -122,6 +130,7 @@ const dom = {
 let state = createCombatState();
 let animateNextDeal = true;
 let activeTimers = [];
+let comicTimer = null;
 
 function schedule(fn, ms) {
   const id = window.setTimeout(fn, ms);
@@ -132,6 +141,10 @@ function schedule(fn, ms) {
 function clearTimers() {
   activeTimers.forEach((id) => window.clearTimeout(id));
   activeTimers = [];
+  if (comicTimer) {
+    window.clearTimeout(comicTimer);
+    comicTimer = null;
+  }
 }
 
 function retriggerClass(el, className) {
@@ -147,6 +160,20 @@ function spawnFloat(container, text, variant, offsetX = 0) {
   el.style.setProperty('--fx', `${offsetX}px`);
   container.appendChild(el);
   window.setTimeout(() => el.remove(), 940);
+}
+
+function showComicCallout(text) {
+  if (comicTimer) {
+    window.clearTimeout(comicTimer);
+    comicTimer = null;
+  }
+  dom.comicCallout.textContent = text;
+  dom.comicCallout.classList.remove('hidden');
+  retriggerClass(dom.comicCallout, 'comic-callout');
+  comicTimer = window.setTimeout(() => {
+    dom.comicCallout.classList.add('hidden');
+    comicTimer = null;
+  }, 1300);
 }
 
 function triggerPoiseBreakJuice() {
@@ -186,7 +213,7 @@ function renderEnemy() {
 
   // Intent banner
   const bannerClasses = ['intent-banner', `intent-${intent.type}`];
-  if (intent.warning) bannerClasses.push('intent-warning');
+  if (intent.warning && !enemy.weak && !enemy.blind) bannerClasses.push('intent-warning');
   dom.enemyIntent.className = bannerClasses.join(' ');
   dom.intentIcon.innerHTML = intent.warning
     ? INTENT_ICONS.warning
@@ -206,8 +233,10 @@ function renderEnemy() {
   dom.enemyFrame.classList.toggle('is-enraged', enemy.enraged);
   dom.enemyBrokenRibbon.classList.toggle('hidden', !enemy.broken);
 
-  // Boss mini HUD badges (Enraged, Strength, Block)
+  // Boss mini HUD badges
   dom.enemyEnragedBadge.classList.toggle('hidden', !enemy.enraged);
+  dom.enemyWeakBadge.classList.toggle('hidden', !enemy.weak);
+  dom.enemyBlindBadge.classList.toggle('hidden', !enemy.blind);
 
   dom.enemyStrBadge.classList.toggle('hidden', enemy.strength <= 0);
   dom.enemyStrBadge.textContent = `+${enemy.strength} STR`;
@@ -274,7 +303,7 @@ function renderConduit() {
     dom.playPrompt.classList.remove('hidden');
     dom.selectedCardTitle.textContent = `${selected.def.name} (${selected.def.cost}⚡)`;
     dom.selectedCardMeta.textContent = playable
-      ? `${selected.def.gearSlot}: ${selected.def.gearName} · Tap card or Play`
+      ? `${selected.def.signature ? '★ SIGNATURE · ' : ''}${selected.def.gearName} · Tap card or Play`
       : `Need ${selected.def.cost} Energy (have ${state.player.energy})`;
     dom.playSelectedBtn.disabled = !playable;
     dom.playSelectedBtn.textContent = playable ? (selected.def.id === 'dazzled' ? 'CLEAR' : 'PLAY') : 'LOW ⚡';
@@ -291,7 +320,6 @@ function renderHand() {
   const count = hand.length;
   const mid = (count - 1) / 2;
 
-  // Dynamic card spacing keeps 1–5 cards strictly inside 390px with zero clipping
   const spacing = count <= 3 ? 98 : count === 4 ? 87 : 69;
   const angleStep = count <= 2 ? 2.2 : count <= 4 ? 2.4 : 2.1;
 
@@ -313,6 +341,7 @@ function renderHand() {
     btn.dataset.uid = cardInstance.uid;
     btn.dataset.cardId = def.id;
     btn.dataset.type = def.type;
+    if (def.signature) btn.dataset.signature = 'true';
     if (isSelected) btn.classList.add('selected');
     if (!playable) btn.classList.add('unplayable');
     if (animateNextDeal) {
@@ -325,13 +354,18 @@ function renderHand() {
     btn.style.setProperty('--rot', `${rot}deg`);
     btn.style.setProperty('--z', String(index + 1));
     btn.setAttribute('aria-pressed', String(isSelected));
-    btn.setAttribute('aria-label', `${def.name}, ${def.cost} Energy`);
+    btn.setAttribute('aria-label', `${def.signature ? 'Signature Move: ' : ''}${def.name}, ${def.cost} Energy`);
 
     const footerContent = isSelected
       ? (playable ? (def.id === 'dazzled' ? '<span>TAP TO CLEAR</span>' : '<span>TAP TO PLAY</span>') : '<span>LOW ENERGY</span>')
       : `<span>${def.numeral}</span><span>${def.gearSlot}</span>`;
 
+    const signatureBadge = def.signature
+      ? '<span class="signature-badge" aria-hidden="true">SIGNATURE</span>'
+      : '';
+
     btn.innerHTML = `
+      ${signatureBadge}
       <span class="card-cost" aria-hidden="true"><span class="card-cost-num">${def.cost}</span></span>
       <div class="card-head">
         <span class="card-title">${def.name}</span>
@@ -399,9 +433,19 @@ function handleCardEvents(events) {
         spawnFloat(dom.playerFloats, 'CLEARED!', 'block', 0);
         break;
 
+      case 'enemy_block_stripped':
+        spawnFloat(dom.enemyFloats, `-${evt.amount} BLK!`, 'block', 34);
+        break;
+
       case 'player_block':
         sfx.blockClang();
         spawnFloat(dom.playerFloats, `+${evt.amount} BLOCK`, 'block', 0);
+        break;
+
+      case 'intent_cancelled':
+        if (evt.reason === 'distracted') {
+          sfx.distractWhoosh();
+        }
         break;
 
       case 'enemy_damaged':
@@ -411,6 +455,15 @@ function handleCardEvents(events) {
         } else if (evt.sfxKind === 'trolley') {
           sfx.trolleyCrash();
           retriggerClass(dom.battleShell, 'shake-heavy');
+        } else if (evt.sfxKind === 'slap') {
+          sfx.slapDisrespect();
+          retriggerClass(dom.battleShell, 'shake-light');
+        } else if (evt.sfxKind === 'low_blow') {
+          sfx.lowBlow();
+          retriggerClass(dom.battleShell, 'shake-heavy');
+        } else if (evt.sfxKind === 'dirty_jab') {
+          sfx.dirtyJab();
+          retriggerClass(dom.battleShell, 'shake-light');
         } else {
           sfx.punchHit(true);
           retriggerClass(dom.battleShell, 'shake-light');
@@ -428,6 +481,19 @@ function handleCardEvents(events) {
         if (evt.blocked > 0) {
           spawnFloat(dom.enemyFloats, `${evt.blocked} BLK`, 'block', 28);
         }
+        break;
+
+      case 'enemy_debuff':
+        spawnFloat(
+          dom.enemyFloats,
+          evt.debuff === 'blind' ? 'BLIND!' : 'WEAK!',
+          'status',
+          -34
+        );
+        break;
+
+      case 'comic_callout':
+        showComicCallout(evt.text);
         break;
 
       case 'poise_damaged':
@@ -516,6 +582,16 @@ function onEndTurn() {
       switch (evt.type) {
         case 'enemy_stun_skipped':
           spawnFloat(dom.enemyFloats, 'STUNNED', 'stun', 0);
+          break;
+
+        case 'enemy_cancelled_skipped':
+          sfx.distractWhoosh();
+          showComicCallout(evt.callout || 'HUH?!');
+          spawnFloat(dom.enemyFloats, 'CANCELLED!', 'poise', 0);
+          break;
+
+        case 'comic_callout':
+          showComicCallout(evt.text);
           break;
 
         case 'enemy_flex':
@@ -615,6 +691,7 @@ function resetBattle() {
   clearTimers();
   dom.breakCallout.classList.add('hidden');
   dom.enrageCallout.classList.add('hidden');
+  dom.comicCallout.classList.add('hidden');
   dom.pileModal.classList.add('hidden');
   state = createCombatState();
   animateNextDeal = true;
@@ -637,12 +714,13 @@ function openPileModal(title, note, cards, sortAlpha = false) {
     const li = document.createElement('li');
     li.className = 'pile-item';
     if (card.def.type === 'status') li.classList.add('pile-item-status');
+    if (card.def.signature) li.classList.add('pile-item-signature');
     li.innerHTML = `
       <div class="pile-item-left">
         <span class="pile-item-cost">${card.def.cost}</span>
         <span class="pile-item-name">${card.def.name}</span>
       </div>
-      <span class="pile-item-slot">${card.def.gearSlot}</span>
+      <span class="pile-item-slot">${card.def.signature ? '★ SIGNATURE' : card.def.gearSlot}</span>
     `;
     dom.pileModalList.appendChild(li);
   });

@@ -1,5 +1,5 @@
-// 12-Card 80s Street Brawler Starter Deck & Status Card Definitions
-// Hand-to-hand martial arts/boxing + improvised everyday street props (ZERO bladed weapons for the hero)
+// 14-Card 80s Street Brawler Starter Deck + 5 Signature Dirty Moves + Status Card
+// Hand-to-hand martial arts/boxing, improvised street props, and Signature Dirty Moves (ZERO bladed weapons)
 
 export const CARD_DEFINITIONS = {
   one_two_jab: {
@@ -7,6 +7,7 @@ export const CARD_DEFINITIONS = {
     name: 'One-Two Jab',
     cost: 1,
     type: 'attack',
+    signature: false,
     gearSlot: 'Knuckles',
     gearName: 'Taped Fists',
     numeral: 'I',
@@ -34,6 +35,7 @@ export const CARD_DEFINITIONS = {
     name: 'Folding Chair',
     cost: 2,
     type: 'attack',
+    signature: false,
     gearSlot: 'Prop',
     gearName: 'Steel Folding Chair',
     numeral: 'II',
@@ -61,6 +63,7 @@ export const CARD_DEFINITIONS = {
     name: 'Cone Block',
     cost: 1,
     type: 'skill',
+    signature: false,
     gearSlot: 'Prop',
     gearName: 'Roadwork Cone',
     numeral: 'III',
@@ -83,6 +86,7 @@ export const CARD_DEFINITIONS = {
     name: 'Bob & Weave',
     cost: 1,
     type: 'skill',
+    signature: false,
     gearSlot: 'Footwork',
     gearName: 'Street High-Tops',
     numeral: 'IV',
@@ -109,6 +113,7 @@ export const CARD_DEFINITIONS = {
     name: 'Trolley Charge',
     cost: 2,
     type: 'attack',
+    signature: false,
     gearSlot: 'Prop',
     gearName: 'Shopping Trolley',
     numeral: 'V',
@@ -138,6 +143,7 @@ export const CARD_DEFINITIONS = {
     name: 'Catch Your Breath',
     cost: 0,
     type: 'skill',
+    signature: false,
     gearSlot: 'Grit',
     gearName: '80s Sweatband',
     numeral: 'VI',
@@ -158,12 +164,148 @@ export const CARD_DEFINITIONS = {
     },
   },
 
+  // === 5 SIGNATURE DIRTY MOVES ===
+
+  throat_jab: {
+    id: 'throat_jab',
+    name: 'Throat Jab',
+    cost: 1,
+    type: 'attack',
+    signature: true,
+    gearSlot: 'Dirty Move',
+    gearName: 'Signature Dirty Move',
+    numeral: '★',
+    damage: 6,
+    block: 0,
+    poiseBreak: 0,
+    cancelBuffPoise: 2,
+    exhaust: false,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 24H29L35 20L32 24L35 28L29 24" fill="currentColor" fill-opacity="0.22"/>
+      <path d="M8 20H24M8 28H24" stroke-width="1.8" opacity="0.8"/>
+      <circle cx="38" cy="24" r="5" stroke-dasharray="3 2"/>
+      <path d="M38 14V16M38 32V34M44 24H46" stroke-width="2"/>
+    </svg>`,
+    describe({ enemyBroken, enemyBuffing }) {
+      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
+      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
+      const buffCls = enemyBuffing ? 'val-boost' : 'val-poise';
+      return `Deal <strong class="${dmgCls}">${dmg}</strong> dmg. If Buff/Blk: <strong class="${buffCls}">cancel</strong> &amp; <strong class="${buffCls}">2</strong> Poise.`;
+    },
+  },
+
+  low_blow: {
+    id: 'low_blow',
+    name: 'Low Blow',
+    cost: 2,
+    type: 'attack',
+    signature: true,
+    gearSlot: 'Dirty Move',
+    gearName: 'Signature Dirty Move',
+    numeral: '★',
+    damage: 10,
+    block: 0,
+    poiseBreak: 2,
+    appliesWeak: true,
+    exhaust: true,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="24,8 28,18 39,16 31,24 38,34 27,31 24,41 21,31 10,34 17,24 9,16 20,18" fill="currentColor" fill-opacity="0.24"/>
+      <circle cx="24" cy="24" r="4" fill="currentColor"/>
+    </svg>`,
+    describe({ enemyBroken }) {
+      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
+      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
+      return `Deal <strong class="${dmgCls}">${dmg}</strong>, <strong class="val-poise">2</strong> Poise, <strong class="val-sig">Weak</strong> (-50%). <span class="kw-exhaust">Exhaust</span>`;
+    },
+  },
+
+  whats_that: {
+    id: 'whats_that',
+    name: "What's That Behind You?",
+    cost: 1,
+    type: 'skill',
+    signature: true,
+    gearSlot: 'Dirty Move',
+    gearName: 'Signature Dirty Move',
+    numeral: '★',
+    damage: 0,
+    block: 0,
+    poiseBreak: 0,
+    cancelsIntent: true,
+    drawCards: 1,
+    exhaust: true,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 30H26L36 22L28 22L24 25H12V30Z" fill="currentColor" fill-opacity="0.22"/>
+      <path d="M27 10C30.5 10 32.5 12 32.5 14.5C32.5 17 29.5 17.5 29.5 19.5"/>
+      <circle cx="29.5" cy="22.5" r="1.2" fill="currentColor"/>
+      <path d="M15 13C17 13 18.5 14.2 18.5 16C18.5 17.5 16.5 18 16.5 19.5" opacity="0.75"/>
+    </svg>`,
+    describe() {
+      return `<strong class="val-sig">Cancel</strong> enemy intent. Draw <strong class="val-gold">1</strong>. <span class="kw-exhaust">Exhaust</span>`;
+    },
+  },
+
+  slap_of_disrespect: {
+    id: 'slap_of_disrespect',
+    name: 'Slap of Disrespect',
+    cost: 0,
+    type: 'attack',
+    signature: true,
+    gearSlot: 'Dirty Move',
+    gearName: 'Signature Dirty Move',
+    numeral: '★',
+    damage: 2,
+    block: 0,
+    poiseBreak: 1,
+    stripsAllBlock: true,
+    exhaust: false,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 35V20C15 18.5 17.5 18.5 17.5 20V25M17.5 25V14C17.5 12.5 20.5 12.5 20.5 14V24M20.5 24V12C20.5 10.5 23.5 10.5 23.5 12V24M23.5 24V15C23.5 13.5 26.5 13.5 26.5 15V26L30 22C31.5 20.5 33.5 22.5 32 24.5L26 35H15Z" fill="currentColor" fill-opacity="0.22"/>
+      <path d="M35 12L41 9M36 18L43 18M34 25L40 28" stroke-width="2.1"/>
+    </svg>`,
+    describe({ enemyBroken }) {
+      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
+      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
+      return `Deal <strong class="${dmgCls}">${dmg}</strong>. Strip <strong class="val-block">ALL</strong> Block &amp; <strong class="val-poise">1</strong> Poise.`;
+    },
+  },
+
+  crow_peck: {
+    id: 'crow_peck',
+    name: 'The Crow Peck',
+    cost: 1,
+    type: 'attack',
+    signature: true,
+    gearSlot: 'Dirty Move',
+    gearName: 'Signature Dirty Move',
+    numeral: '★',
+    damage: 5,
+    block: 0,
+    poiseBreak: 0,
+    appliesBlind: true,
+    exhaust: false,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 28L25 22L36 16" stroke-width="2.6"/>
+      <path d="M11 33L27 27L38 25" stroke-width="2.6"/>
+      <path d="M8 28C8 24 12 22 16 23L19 33C14 35 9 33 8 28Z" fill="currentColor" fill-opacity="0.22"/>
+      <circle cx="38" cy="14" r="2.2" fill="currentColor"/>
+      <circle cx="40" cy="25" r="2.2" fill="currentColor"/>
+      <path d="M33 9L36 11M42 19L45 19" stroke-width="1.8"/>
+    </svg>`,
+    describe({ enemyBroken }) {
+      const dmg = enemyBroken ? Math.round(this.damage * 1.5) : this.damage;
+      const dmgCls = enemyBroken ? 'val-boost' : 'val-dmg';
+      return `Deal <strong class="${dmgCls}">${dmg}</strong> dmg. Apply <strong class="val-sig">Blind</strong> (-50% next atk).`;
+    },
+  },
+
   // Status card shuffled by Varek's "Over-Oiled Lariat"
   dazzled: {
     id: 'dazzled',
     name: 'Dazzled',
     cost: 1,
     type: 'status',
+    signature: false,
     gearSlot: 'Status',
     gearName: 'Varek’s Oiled Glare',
     numeral: '★',
@@ -182,20 +324,22 @@ export const CARD_DEFINITIONS = {
   },
 };
 
-// Exact 12-card Street Brawler Starter Deck
+// Exact 14-card Street Brawler Starter Deck (9 base + 5 Signature Dirty Moves)
 export const STARTER_DECK_LIST = [
   'one_two_jab',
   'one_two_jab',
-  'one_two_jab',
-  'folding_chair',
-  'folding_chair',
-  'cone_block',
   'cone_block',
   'cone_block',
   'bob_and_weave',
   'bob_and_weave',
+  'folding_chair',
   'trolley_charge',
   'catch_your_breath',
+  'throat_jab',
+  'low_blow',
+  'whats_that',
+  'slap_of_disrespect',
+  'crow_peck',
 ];
 
 let nextUid = 1;

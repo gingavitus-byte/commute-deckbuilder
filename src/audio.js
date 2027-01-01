@@ -145,6 +145,131 @@ class SoundEngine {
     });
   }
 
+  // Crisp, snappy cartoon open-hand SLAP! ("Slap of Disrespect")
+  slapDisrespect() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Razor-sharp whip transient crack (0–45ms)
+    const crack = ctx.createBufferSource();
+    crack.buffer = this._noiseBuffer(ctx, 0.085);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(3400, now);
+    bp.frequency.exponentialRampToValueAtTime(1150, now + 0.06);
+    bp.Q.value = 1.1;
+
+    const cGain = ctx.createGain();
+    cGain.gain.setValueAtTime(0.001, now);
+    cGain.gain.linearRampToValueAtTime(0.45, now + 0.004);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+    crack.connect(bp);
+    bp.connect(cGain);
+    cGain.connect(ctx.destination);
+    crack.start(now);
+    crack.stop(now + 0.085);
+
+    // High-pitched skin-sting slap smack
+    const sting = ctx.createBufferSource();
+    sting.buffer = this._noiseBuffer(ctx, 0.05);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(2400, now);
+    const sGain = ctx.createGain();
+    sGain.gain.setValueAtTime(0.32, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    sting.connect(hp);
+    hp.connect(sGain);
+    sGain.connect(ctx.destination);
+    sting.start(now);
+    sting.stop(now + 0.05);
+
+    // Short resonant cheek pop
+    const pop = ctx.createOscillator();
+    pop.type = 'triangle';
+    pop.frequency.setValueAtTime(580, now);
+    pop.frequency.exponentialRampToValueAtTime(150, now + 0.045);
+    const pGain = ctx.createGain();
+    pGain.gain.setValueAtTime(0.24, now);
+    pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    pop.connect(pGain);
+    pGain.connect(ctx.destination);
+    pop.start(now);
+    pop.stop(now + 0.055);
+  }
+
+  // Sharp poke/jab for Throat Jab & The Crow Peck
+  dirtyJab() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(760, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.08);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+
+    this.punchHit(false);
+  }
+
+  // Comic descending BONK-OOOF for Low Blow
+  lowBlow() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(290, now);
+    osc.frequency.exponentialRampToValueAtTime(64, now + 0.34);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 620;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.26, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.38);
+  }
+
+  // Playful cartoon rising "HUH?!" slide whistle for What's That Behind You?
+  distractWhoosh() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.22);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
   // Iconic steel Folding Chair metallic CLANG!
   chairClang() {
     const ctx = this._ensureContext();
