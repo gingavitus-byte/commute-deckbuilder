@@ -81,23 +81,84 @@ export const DRAMA_QUEEN_LINES = [
   'NOT THE FACE!',
 ];
 
+export const BLOODLINE_LORE = {
+  surname: 'Jónsson',
+  patriarch: 'Björn "The Iron Anchor" Jónsson',
+  gymName: 'Iron Anchor Gym (Est. 1972)',
+  gymHeader: './assets/banners/iron-anchor-gym-header.jpg',
+  oath: 'My name is Jónsson. You took the Iron Anchor. You murdered our father. Prepare to be broken.',
+};
+
 export const BRAWLER_CLASSES = [
-  { id: 'alley_pugilist', name: 'Alley Pugilist', baseHp: 60, note: 'Taped fists & iron chin.' },
-  { id: 'pub_bouncer', name: 'Pub Bouncer', baseHp: 64, note: 'Tosses riff-raff & folding chairs.' },
-  { id: 'street_scrapper', name: 'Street Scrapper', baseHp: 58, note: 'Dirty tricks & fast feet.' },
+  {
+    id: 'gym_rat',
+    name: 'Gym Rat',
+    baseHp: 60,
+    gender: 'male',
+    portrait: './assets/heirs/gym-rat.jpg',
+    note: 'Chalk-dusted barbell fanatic & taped fists.',
+  },
+  {
+    id: 'aerobics_crusher',
+    name: 'Aerobics Crusher',
+    baseHp: 58,
+    gender: 'female',
+    portrait: './assets/heirs/aerobics-crusher.jpg',
+    note: 'High-tempo neon powerhouse with iron kicks.',
+  },
+  {
+    id: 'pub_bouncer',
+    name: 'Pub Bouncer',
+    baseHp: 64,
+    gender: 'male',
+    portrait: './assets/heirs/pub-bouncer.jpg',
+    note: 'Tosses riff-raff & steel folding chairs.',
+  },
+  {
+    id: 'street_scrapper',
+    name: 'Street Scrapper',
+    baseHp: 58,
+    gender: 'female',
+    portrait: './assets/heirs/street-scrapper.jpg',
+    note: 'Dirty tricks, fast feet & zero mercy.',
+  },
+  {
+    id: 'farmhand',
+    name: 'Farmhand',
+    baseHp: 66,
+    gender: 'male',
+    portrait: './assets/heirs/farmhand.jpg',
+    note: 'Hay-bale grip & unbreakable shoulders.',
+  },
 ];
+
+export function getHeirPortrait(hero) {
+  if (hero?.portrait && hero.portrait.startsWith('./assets/heirs/')) {
+    return hero.portrait;
+  }
+  const byClass = BRAWLER_CLASSES.find((c) => c.id === hero?.classId);
+  if (byClass) return byClass.portrait;
+  if (hero?.classId === 'alley_pugilist') {
+    return hero.gender === 'female'
+      ? './assets/heirs/aerobics-crusher.jpg'
+      : './assets/heirs/gym-rat.jpg';
+  }
+  return hero?.gender === 'female'
+    ? './assets/heirs/street-scrapper.jpg'
+    : './assets/heirs/gym-rat.jpg';
+}
 
 const MALE_NAMES = [
   'Dirk', 'Sledge', 'Butch', 'Kip', 'Rocky', 'Bazza',
-  'Dazza', 'Bruce', 'Vinnie', 'Tank', 'Chaz', 'Rip', 'Brick',
+  'Dazza', 'Bruce', 'Vinnie', 'Tank', 'Chaz', 'Rip', 'Brick', 'Sven', 'Magnus',
 ];
 
 const FEMALE_NAMES = [
   'Barb', 'Tanya', 'Roxanne', 'Brenda', 'Sheila', 'Marge',
-  'Roxy', 'Trixie', 'Kylie', 'Shazza', 'Mona', 'Vicki',
+  'Roxy', 'Trixie', 'Kylie', 'Shazza', 'Mona', 'Vicki', 'Freja', 'Astrid',
 ];
 
-const FAMILY_NAME = 'McBrawl';
+const FAMILY_NAME = BLOODLINE_LORE.surname;
 
 export function toRoman(num) {
   const table = [
@@ -201,6 +262,15 @@ function pickRandom(arr) {
 }
 
 function hydrateHeroFields(hero, bloodline = null) {
+  if (typeof hero.name === 'string' && hero.name.includes('McBrawl')) {
+    hero.name = hero.name.replace(/McBrawl/g, FAMILY_NAME);
+  }
+  if (hero.classId === 'alley_pugilist') {
+    const migrated = hero.gender === 'female' ? BRAWLER_CLASSES[1] : BRAWLER_CLASSES[0];
+    hero.classId = migrated.id;
+    hero.className = migrated.name;
+  }
+  hero.portrait = getHeirPortrait(hero);
   const maxHp = getHeroMaxHp(hero, bloodline);
   hero.maxHp = maxHp;
   if (typeof hero.currentHp !== 'number' || hero.currentHp <= 0) {
@@ -212,6 +282,7 @@ function hydrateHeroFields(hero, bloodline = null) {
   hero.tonicActive = Boolean(hero.tonicActive);
   hero.activeRitual = getPreFightRitual(hero.activeRitual) ? hero.activeRitual : null;
   hero.scrollCards = Array.isArray(hero.scrollCards) ? hero.scrollCards : [];
+  hero.rareCards = Array.isArray(hero.rareCards) ? hero.rareCards : [];
   hero.cardUpgrades = hero.cardUpgrades && typeof hero.cardUpgrades === 'object'
     ? hero.cardUpgrades
     : { jabBonus: 0, coneBonus: 0 };
@@ -228,10 +299,13 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false, b
     }
   }
 
-  // Always mix both male and female 80s bodybuilding brawlers with 3 distinct tops & neon accents
-  const genders = Math.random() < 0.5
-    ? ['male', 'female', 'male']
-    : ['female', 'male', 'female'];
+  // Pick 3 distinct illustrated 80s Heir classes (guaranteed mix of male & female portraits)
+  const maleClasses = BRAWLER_CLASSES.filter((c) => c.gender === 'male').sort(() => Math.random() - 0.5);
+  const femaleClasses = BRAWLER_CLASSES.filter((c) => c.gender === 'female').sort(() => Math.random() - 0.5);
+  const pickedClasses = Math.random() < 0.5
+    ? [maleClasses[0], femaleClasses[0], maleClasses[1]]
+    : [femaleClasses[0], maleClasses[0], femaleClasses[1]];
+
   const shuffledTops = ['fishnet', 'stringer', 'cutoff', 'leotard'].sort(() => Math.random() - 0.5);
   const shuffledAccents = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5);
 
@@ -240,7 +314,8 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false, b
   let cursor = 0;
 
   for (let i = 0; i < 3; i += 1) {
-    const gender = genders[i];
+    const brawlerClass = pickedClasses[i];
+    const gender = brawlerClass.gender;
     const namePool = gender === 'female' ? FEMALE_NAMES : MALE_NAMES;
     let first = pickRandom(namePool);
     while (usedNames.has(first)) {
@@ -248,7 +323,6 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false, b
     }
     usedNames.add(first);
 
-    const brawlerClass = BRAWLER_CLASSES[i % BRAWLER_CLASSES.length];
     const traitCount = i === 0 ? 1 : 2;
     const traits = [];
     for (let t = 0; t < traitCount; t += 1) {
@@ -261,6 +335,7 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false, b
         id: `hero_g${generation}_${Date.now()}_${i}`,
         name: `${first} ${FAMILY_NAME}`,
         gender,
+        portrait: brawlerClass.portrait,
         look: rollBrawlerLook(gender, {
           topStyle: shuffledTops[i],
           accentIndex: shuffledAccents[i],
@@ -283,12 +358,15 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false, b
 
 function createInitialBloodline() {
   const starterTrait = pickRandom(ALL_TRAIT_IDS);
-  const gender = Math.random() < 0.5 ? 'male' : 'female';
-  const first = gender === 'female' ? 'Roxanne' : 'Dirk';
+  const starterClass = Math.random() < 0.5 ? BRAWLER_CLASSES[0] : BRAWLER_CLASSES[1];
+  const gender = starterClass.gender;
+  const first = gender === 'female' ? 'Freja' : 'Dirk';
   const bloodline = {
     generation: 1,
     gold: 25,
     gymUpgrades: { ironJaw: 0, heavyBag: 0, wristTape: 0 },
+    redactedDossierActive: false,
+    redactedDossiersClaimed: 0,
     currentHero: null,
     nemesis: {
       varekKilledPrevGen: false,
@@ -303,11 +381,12 @@ function createInitialBloodline() {
       id: `hero_g1_${Date.now()}`,
       name: `${first} ${FAMILY_NAME}`,
       gender,
+      portrait: starterClass.portrait,
       look: rollBrawlerLook(gender),
       generation: 1,
-      classId: 'alley_pugilist',
-      className: 'Alley Pugilist',
-      baseHp: 60,
+      classId: starterClass.id,
+      className: starterClass.name,
+      baseHp: starterClass.baseHp,
       traits: [starterTrait],
       wins: 0,
     },
@@ -335,6 +414,8 @@ export function loadBloodline() {
       heavyBag: Number(parsed.gymUpgrades?.heavyBag || 0),
       wristTape: Number(parsed.gymUpgrades?.wristTape || 0),
     };
+    parsed.redactedDossierActive = Boolean(parsed.redactedDossierActive);
+    parsed.redactedDossiersClaimed = Number(parsed.redactedDossiersClaimed || 0);
     parsed.currentHero.traits = parsed.currentHero.traits.filter((id) => Boolean(HEIR_TRAITS[id]));
     if (parsed.currentHero.traits.length === 0) {
       parsed.currentHero.traits = [pickRandom(ALL_TRAIT_IDS)];
@@ -465,7 +546,7 @@ export function recordVictory(bloodline, baseGold = 50, bonusGold = 0) {
   return { goldEarned, glassesBonus };
 }
 
-export function recordHeroDeath(bloodline, killerName = 'Varek, Overlord of Nambour') {
+export function recordHeroDeath(bloodline, killerName = 'Colonel Iron Lats, Overlord of Nambour') {
   const hero = bloodline.currentHero;
   const today = new Date().toISOString().slice(0, 10);
 
@@ -490,6 +571,26 @@ export function recordHeroDeath(bloodline, killerName = 'Varek, Overlord of Namb
   saveBloodline(bloodline);
 }
 
+export function grantRedactedDossierReward(bloodline, bonusGold = 75) {
+  const hero = bloodline.currentHero;
+  const glassesBonus = hasTrait(hero, 'forgot_glasses');
+  const goldEarned = glassesBonus ? Math.round(bonusGold * 1.3) : bonusGold;
+
+  bloodline.gold += goldEarned;
+  bloodline.redactedDossierActive = true;
+  bloodline.redactedDossiersClaimed = (bloodline.redactedDossiersClaimed || 0) + 1;
+  hero.wins = (hero.wins || 0) + 1;
+  hero.tonicActive = false;
+  hero.activeRitual = null;
+  hero.scrollCards = [];
+  if (!Array.isArray(hero.rareCards)) hero.rareCards = [];
+  if (!hero.rareCards.includes('redacted_dossier_card')) {
+    hero.rareCards.push('redacted_dossier_card');
+  }
+  saveBloodline(bloodline);
+  return { goldEarned, glassesBonus, rareCardName: 'Redacted Dossier' };
+}
+
 export function crownHeir(bloodline, chosenHeir) {
   bloodline.generation = chosenHeir.generation;
   bloodline.currentHero = hydrateHeroFields({ ...chosenHeir }, bloodline);
@@ -498,6 +599,7 @@ export function crownHeir(bloodline, chosenHeir) {
   bloodline.currentHero.tonicActive = false;
   bloodline.currentHero.activeRitual = null;
   bloodline.currentHero.scrollCards = [];
+  bloodline.currentHero.rareCards = [];
   saveBloodline(bloodline);
   return bloodline;
 }

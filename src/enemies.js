@@ -1,4 +1,5 @@
-// Phase 3 Enemy Roster: 3 Comedic Street Ambush Misfits + Deterministic Tiered Suburb Overlords
+// Flex of the Bloodline — Illustrated 3-Tier Enemy Roster, 5 Merchants,
+// Tiered Arenas, Suburb Overlords & 5% Rare Spawn Commissioner Julian "The Fixer" Sterling
 
 function hashString(str) {
   let h = 2166136261;
@@ -7,6 +8,31 @@ function hashString(str) {
     h = Math.imul(h, 16777619);
   }
   return Math.abs(h >>> 0);
+}
+
+// Arena Backdrop Routing by Tier & Encounter Type
+export const ARENA_BACKDROPS = {
+  tier1: [
+    './assets/arenas/midnight-mall-carpark.jpg',
+    './assets/arenas/graffiti-alley.jpg',
+  ],
+  tier2: './assets/arenas/corner-store.jpg',
+  merchant: './assets/arenas/corner-store.jpg',
+  rare: './assets/arenas/corner-store.jpg',
+  tier3: './assets/arenas/kumite-floor.jpg',
+};
+
+export function getArenaForTier(tierOrKind = 1, seedStr = '') {
+  if (tierOrKind === 'merchant' || tierOrKind === 'rare' || tierOrKind === 2 || tierOrKind === 'tier2') {
+    return ARENA_BACKDROPS.tier2;
+  }
+  if (tierOrKind === 'tier3' || (typeof tierOrKind === 'number' && tierOrKind >= 3)) {
+    return ARENA_BACKDROPS.tier3;
+  }
+  const idx = seedStr
+    ? hashString(seedStr) % ARENA_BACKDROPS.tier1.length
+    : Math.floor(Math.random() * ARENA_BACKDROPS.tier1.length);
+  return ARENA_BACKDROPS.tier1[idx];
 }
 
 export const TIER_META = {
@@ -89,194 +115,438 @@ export function getTierMeta(tier) {
 export const RIVAL_FACTIONS = [
   'The Iron Bro-Lords',
   'Neon Yakuza-Trolls',
-  'Gilded Toll-Corsairs',
-  'Obsidian Swole-Cult',
   'Velvet Cape Syndicate',
+  'Obsidian Swole-Cult',
+  'Chrome Alley Enforcers',
 ];
 
-const OVERLORD_FIRST_NAMES = [
-  'Varek', 'Kazuma', 'Barbaros', 'Rexor', 'Korgath', 'Malakor',
-  'Zoltan', 'Drakus', 'Brutus', 'Vexor', 'Gorgon', 'Thrax',
-];
-
-const OVERLORD_EPITHETS = [
-  'the Chrome-Flexer',
-  'the Velvet Sultan',
-  'the Oiled Tyrant',
-  'the Golden Pose-Lord',
-  'the Spiked Show-Off',
-  'the Neon Warlord',
-];
-
-// 3 Comedic Street Ambush Misfits (Non-lethal stakes: losing retreats with 1 Scar card)
-export const STREET_MISFITS = [
+// ============================================================================
+// TIER 1 STREET MOBS (6 Illustrated Mobs — Midnight Mall Carpark / Graffiti Alley)
+// ============================================================================
+export const TIER1_MOBS = [
   {
-    id: 'three_goblins',
-    name: 'Three Goblins in a Trenchcoat',
-    shortName: '3 Goblins',
-    subtitle: 'Street Ambush · Totally One Tall Guy',
-    portrait: './assets/goblins.jpg',
+    id: 'switchblade_mugger',
+    name: 'Switchblade Mugger',
+    shortName: 'Mugger',
+    subtitle: 'Tier 1 Street Ambush · Back-Alley Cutpurse',
+    portrait: './assets/enemies/tier1/switchblade-mugger.jpg',
+    enemyTier: 1,
+    isOverlord: false,
+    hp: 56,
+    poise: 2,
+    goldReward: 22,
+    intelReward: 1,
+    stunName: 'Dropped His Blade!',
+    stunDetail: 'Fumbling in the alley shadows! Takes 1.5× dmg!',
+    introMsg: '"Empty your gym bag, pal!" Switchblade Mugger steps out from the dumpster!',
+    intents: [
+      { id: 'cheap_slash', name: 'Alley Cheap-Shot', type: 'attack', damage: 10, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'alley_duck', name: 'Duck Behind Dumpster', type: 'defend', damage: 0, block: 9, strengthGain: 1, addsDazzled: false, warning: false },
+      { id: 'lunge_mug', name: 'Desperate Alley Lunge', type: 'attack', damage: 15, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'varsity_slugger',
+    name: 'Varsity Slugger',
+    shortName: 'Slugger',
+    subtitle: 'Tier 1 Street Ambush · Letterman Bully',
+    portrait: './assets/enemies/tier1/varsity-slugger.jpg',
+    enemyTier: 1,
+    isOverlord: false,
+    hp: 64,
+    poise: 3,
+    goldReward: 25,
+    intelReward: 1,
+    stunName: 'Struck Out!',
+    stunDetail: 'Swung himself dizzy! Takes 1.5× dmg!',
+    introMsg: '"State champs ’84, baby!" Varsity Slugger taps his bat against the asphalt!',
+    intents: [
+      { id: 'warm_up_swing', name: 'Letterman Bunt', type: 'attack', damage: 11, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'chest_bump', name: 'Varsity Chest-Puff', type: 'defend', damage: 0, block: 10, strengthGain: 1, addsDazzled: false, warning: false },
+      { id: 'grand_slam', name: 'Parking-Lot Grand Slam', type: 'attack', damage: 17, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'crowbar_heavy',
+    name: 'Crowbar Heavy',
+    shortName: 'Crowbar',
+    subtitle: 'Tier 1 Street Ambush · Dockyard Bruiser',
+    portrait: './assets/enemies/tier1/crowbar-heavy.jpg',
+    enemyTier: 1,
+    isOverlord: false,
+    hp: 70,
+    poise: 3,
+    goldReward: 26,
+    intelReward: 1,
+    stunName: 'Wrench Jammed!',
+    stunDetail: 'Off-balance and wide open! Takes 1.5× dmg!',
+    introMsg: '"Nobody walks past this lot without paying!" Crowbar Heavy cracks his knuckles!',
+    intents: [
+      { id: 'iron_guard', name: 'Crossed Crowbar Guard', type: 'defend', damage: 0, block: 11, strengthGain: 1, addsDazzled: false, warning: false },
+      { id: 'pry_swing', name: 'Rusty Pry-Bar Swing', type: 'attack', damage: 12, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'overhead_smash', name: 'Overhead Carpark Smash', type: 'attack', damage: 18, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'punk_chain_swinger',
+    name: 'Punk Chain-Swinger',
+    shortName: 'Chain Punk',
+    subtitle: 'Tier 1 Street Ambush · Mohawk Menace',
+    portrait: './assets/enemies/tier1/punk-chain-swinger.jpg',
+    enemyTier: 1,
     isOverlord: false,
     hp: 62,
     poise: 3,
-    goldReward: 22,
-    stunName: 'Coat Collapsed!',
-    stunDetail: 'Three goblins tumbling everywhere! Takes 1.5× dmg!',
-    introMsg: '"Greetings, fellow adult!" Three Goblins in a Trenchcoat block the alley!',
-    intents: [
-      {
-        id: 'wobbly_kick',
-        name: 'Wobbly Trenchcoat Kick',
-        type: 'attack',
-        damage: 11,
-        block: 0,
-        strengthGain: 0,
-        addsDazzled: false,
-        warning: false,
-      },
-      {
-        id: 'whisper_argument',
-        name: 'Whispering Argument',
-        type: 'defend',
-        damage: 0,
-        block: 9,
-        strengthGain: 1,
-        addsDazzled: false,
-        warning: false,
-      },
-      {
-        id: 'top_goblin_headbutt',
-        name: 'Top-Goblin Sign Bonk',
-        type: 'attack',
-        damage: 16,
-        block: 0,
-        strengthGain: 0,
-        addsDazzled: false,
-        warning: true,
-      },
-    ],
-  },
-  {
-    id: 'bram_dwarf',
-    name: 'Bram the Pint-Heavy Dwarf',
-    shortName: 'Bram',
-    subtitle: 'Street Ambush · Rowdy Pub Brawler',
-    portrait: './assets/bram.jpg',
-    isOverlord: false,
-    hp: 72,
-    poise: 3,
-    goldReward: 26,
-    stunName: 'Spilled His Pint!',
-    stunDetail: 'Mourning his frothy ale! Takes 1.5× dmg!',
-    introMsg: '"Oi! You bumped me tankard!" Bram squares up outside the pub!',
-    intents: [
-      {
-        id: 'frothy_toss',
-        name: 'Frothy Stein Toss',
-        type: 'attack',
-        damage: 12,
-        block: 0,
-        strengthGain: 0,
-        addsDazzled: false,
-        warning: false,
-      },
-      {
-        id: 'one_more_pint',
-        name: 'One More For The Road',
-        type: 'defend',
-        damage: 0,
-        block: 10,
-        strengthGain: 2,
-        addsDazzled: false,
-        warning: false,
-      },
-      {
-        id: 'belly_flop',
-        name: 'Staggering Belly-Flop',
-        type: 'attack',
-        damage: 18,
-        block: 0,
-        strengthGain: 0,
-        addsDazzled: false,
-        warning: true,
-      },
-    ],
-  },
-  {
-    id: 'snively_bandit',
-    name: 'Snively the Toll-Road Bandit',
-    shortName: 'Snively',
-    subtitle: 'Street Ambush · Unlicensed Toll Collector',
-    portrait: './assets/snively.jpg',
-    isOverlord: false,
-    hp: 58,
-    poise: 2,
     goldReward: 24,
-    stunName: 'Dropped Receipts!',
-    stunDetail: 'Scrambling for his toll ledger! Takes 1.5× dmg!',
-    introMsg: '"Halt! Pay the pedestrian surcharge!" Snively unfurls a 6-foot receipt!',
+    intelReward: 1,
+    stunName: 'Tangled in Chains!',
+    stunDetail: 'Wrapped his own mohawk! Takes 1.5× dmg!',
+    introMsg: '"Nice sweatband, nerd!" Punk Chain-Swinger whips a rusty bike chain!',
     intents: [
-      {
-        id: 'cape_flourish',
-        name: 'Dramatic Cape Flourish',
-        type: 'defend',
-        damage: 0,
-        block: 10,
-        strengthGain: 0,
-        addsDazzled: false,
-        warning: false,
-      },
-      {
-        id: 'pocket_stickup',
-        name: 'Flashy Coin Stickup',
-        type: 'attack',
-        damage: 10,
-        block: 0,
-        strengthGain: 0,
-        addsDazzled: true,
-        warning: false,
-      },
-      {
-        id: 'toll_tax',
-        name: 'Overpriced Toll Tax',
-        type: 'attack',
-        damage: 16,
-        block: 0,
-        strengthGain: 0,
-        addsDazzled: false,
-        warning: true,
-      },
+      { id: 'chain_whip', name: 'Bike-Chain Whip', type: 'attack', damage: 11, block: 0, strengthGain: 0, addsDazzled: true, warning: false },
+      { id: 'spike_stance', name: 'Studded Jacket Brace', type: 'defend', damage: 0, block: 10, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'whirlwind_chain', name: 'Alley Chain Tornado', type: 'attack', damage: 16, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'skate_punk',
+    name: 'Skate Punk',
+    shortName: 'Skate Punk',
+    subtitle: 'Tier 1 Street Ambush · Kickflip Menace',
+    portrait: './assets/enemies/tier1/skate-punk.jpg',
+    enemyTier: 1,
+    isOverlord: false,
+    hp: 54,
+    poise: 2,
+    goldReward: 22,
+    intelReward: 1,
+    stunName: 'Wiped Out!',
+    stunDetail: 'Ate concrete off a curb! Takes 1.5× dmg!',
+    introMsg: '"Outta the ramp, muscle-head!" Skate Punk ollies straight at your shins!',
+    intents: [
+      { id: 'deck_slap', name: 'Grip-Tape Deck Slap', type: 'attack', damage: 10, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'rail_grind', name: 'Show-Off Rail Grind', type: 'defend', damage: 0, block: 8, strengthGain: 2, addsDazzled: false, warning: false },
+      { id: 'truck_bash', name: 'Flying Kickflip Bash', type: 'attack', damage: 15, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'grease_monkey',
+    name: 'Grease Monkey',
+    shortName: 'Grease Monkey',
+    subtitle: 'Tier 1 Street Ambush · Chop-Shop Mechanic',
+    portrait: './assets/enemies/tier1/grease-monkey.jpg',
+    enemyTier: 1,
+    isOverlord: false,
+    hp: 66,
+    poise: 3,
+    goldReward: 25,
+    intelReward: 1,
+    stunName: 'Slipped on Motor Oil!',
+    stunDetail: 'Flailing in 10W-40! Takes 1.5× dmg!',
+    introMsg: '"Who let a Jónsson near my garage?!" Grease Monkey hefts a giant torque wrench!',
+    intents: [
+      { id: 'oil_rag', name: 'Oil-Slick Rag Toss', type: 'attack', damage: 10, block: 0, strengthGain: 0, addsDazzled: true, warning: false },
+      { id: 'hubcap_shield', name: 'Chrome Hubcap Block', type: 'defend', damage: 0, block: 11, strengthGain: 1, addsDazzled: false, warning: false },
+      { id: 'wrench_wallop', name: 'Torque-Wrench Wallop', type: 'attack', damage: 16, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
     ],
   },
 ];
 
-export function pickStreetMisfit(seedStr = '') {
-  if (seedStr) {
-    const idx = hashString(seedStr) % STREET_MISFITS.length;
-    return STREET_MISFITS[idx];
-  }
-  return STREET_MISFITS[Math.floor(Math.random() * STREET_MISFITS.length)];
+// ============================================================================
+// TIER 2 LIEUTENANTS (5 Illustrated Enforcers — Corner Store Arena)
+// ============================================================================
+export const TIER2_LIEUTENANTS = [
+  {
+    id: 'boris_romanov',
+    name: 'Boris "The Bear" Romanov',
+    shortName: 'Boris Romanov',
+    subtitle: 'Tier 2 Syndicate Lieutenant · Tracksuit Enforcer',
+    portrait: './assets/enemies/tier2/boris-romanov.jpg',
+    enemyTier: 2,
+    isOverlord: false,
+    hp: 98,
+    poise: 4,
+    startBlock: 8,
+    goldReward: 38,
+    intelReward: 2,
+    stunName: 'Dropped His Lug Wrench!',
+    stunDetail: 'Bear staggered! Takes 1.5× dmg!',
+    introMsg: '"Another Jónsson? Tell Björn I kept his gym warm." Boris hefts a steel lug wrench!',
+    intents: [
+      { id: 'lug_smash', name: 'Tracksuit Lug-Wrench Bash', type: 'attack', damage: 14, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'bear_guard', name: 'Siberian Bear Guard', type: 'defend', damage: 0, block: 13, strengthGain: 2, addsDazzled: false, warning: false },
+      { id: 'bear_hug', name: 'Crushing Bear Slam', type: 'attack', damage: 21, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'steel_jaw_vance',
+    name: 'Steel-Jaw Vance',
+    shortName: 'Steel-Jaw',
+    subtitle: 'Tier 2 Syndicate Lieutenant · Chrome-Chinned Bruiser',
+    portrait: './assets/enemies/tier2/steel-jaw-vance.jpg',
+    enemyTier: 2,
+    isOverlord: false,
+    hp: 92,
+    poise: 4,
+    startBlock: 10,
+    goldReward: 36,
+    intelReward: 2,
+    stunName: 'Jaw Unhinged!',
+    stunDetail: 'Rattled his iron fillings! Takes 1.5× dmg!',
+    introMsg: '"Hit my chin, kid—I dare ya!" Steel-Jaw Vance blocks the corner store door!',
+    intents: [
+      { id: 'iron_headbutt', name: 'Chrome-Chin Headbutt', type: 'attack', damage: 13, block: 0, strengthGain: 0, addsDazzled: true, warning: false },
+      { id: 'steel_shell', name: 'Steel-Jaw Brace', type: 'defend', damage: 0, block: 14, strengthGain: 1, addsDazzled: false, warning: false },
+      { id: 'haymaker_jaw', name: 'Battering-Ram Haymaker', type: 'attack', damage: 20, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'roxy_valdez',
+    name: 'Roxy Valdez',
+    shortName: 'Roxy Valdez',
+    subtitle: 'Tier 2 Syndicate Lieutenant · Kickboxing Queenpin',
+    portrait: './assets/enemies/tier2/roxy-valdez.jpg',
+    enemyTier: 2,
+    isOverlord: false,
+    hp: 88,
+    poise: 3,
+    startBlock: 6,
+    goldReward: 36,
+    intelReward: 2,
+    stunName: 'Footwork Broken!',
+    stunDetail: 'Caught mid-spin! Takes 1.5× dmg!',
+    introMsg: '"Iron Anchor’s gone, Jónsson. Step off my turf!" Roxy snaps a high roundhouse!',
+    intents: [
+      { id: 'neon_roundhouse', name: 'Neon Spin-Kick', type: 'attack', damage: 14, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'bob_guard', name: 'Muay Thai Check', type: 'defend', damage: 0, block: 11, strengthGain: 2, addsDazzled: false, warning: false },
+      { id: 'axe_kick', name: 'Corner-Store Axe Kick', type: 'attack', damage: 20, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'mad_dog_murdock',
+    name: 'Mad-Dog Murdock',
+    shortName: 'Mad-Dog',
+    subtitle: 'Tier 2 Syndicate Lieutenant · Rabid Pit Brawler',
+    portrait: './assets/enemies/tier2/mad-dog-murdock.jpg',
+    enemyTier: 2,
+    isOverlord: false,
+    hp: 94,
+    poise: 4,
+    startBlock: 4,
+    goldReward: 38,
+    intelReward: 2,
+    stunName: 'Muzzled!',
+    stunDetail: 'Seeing stars outside the bodega! Takes 1.5× dmg!',
+    introMsg: '"FRESH MEAT FOR THE PIT!" Mad-Dog Murdock foams at the mouth!',
+    intents: [
+      { id: 'wild_flurry', name: 'Rabid Haymaker Flurry', type: 'attack', damage: 15, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'pit_roar', name: 'Frothing War-Bark', type: 'defend', damage: 0, block: 10, strengthGain: 3, addsDazzled: false, warning: false },
+      { id: 'pit_clothesline', name: 'Chain-Link Clothesline', type: 'attack', damage: 22, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+  {
+    id: 'viper_lee',
+    name: 'Viper Lee',
+    shortName: 'Viper Lee',
+    subtitle: 'Tier 2 Syndicate Lieutenant · Alley Kung-Fu Striker',
+    portrait: './assets/enemies/tier2/viper-lee.jpg',
+    enemyTier: 2,
+    isOverlord: false,
+    hp: 86,
+    poise: 3,
+    startBlock: 6,
+    goldReward: 36,
+    intelReward: 2,
+    stunName: 'Stance Shattered!',
+    stunDetail: 'Tripped over a milk crate! Takes 1.5× dmg!',
+    introMsg: '"Your father’s Iron Anchor style is outdated!" Viper Lee drops into snake stance!',
+    intents: [
+      { id: 'venom_palm', name: 'Blinding Cobra Palm', type: 'attack', damage: 13, block: 0, strengthGain: 0, addsDazzled: true, warning: false },
+      { id: 'snake_coil', name: 'Coiled Viper Stance', type: 'defend', damage: 0, block: 12, strengthGain: 2, addsDazzled: false, warning: false },
+      { id: 'fang_strike', name: 'Twin-Fang Flying Kick', type: 'attack', damage: 19, block: 0, strengthGain: 0, addsDazzled: false, warning: true },
+    ],
+  },
+];
+
+// Combined street ambush pool export (backwards-compatible name STREET_MISFITS)
+export const STREET_MISFITS = [...TIER1_MOBS, ...TIER2_LIEUTENANTS];
+
+// ============================================================================
+// TIER 3 SUBURB OVERLORDS (5 Illustrated Overlords — Kumite Floor Arena)
+// ============================================================================
+export const TIER3_OVERLORDS = [
+  {
+    id: 'colonel_iron_lats',
+    baseName: 'Colonel Iron Lats',
+    faction: 'The Iron Bro-Lords',
+    portrait: './assets/enemies/tier3/colonel-iron-lats.jpg',
+    homeSuburb: 'nambour',
+    weaknessNote: 'Weakness: Throat Jab cancels Blinding Flex; break his 4 Poise before Pose-Down!',
+  },
+  {
+    id: 'kazuma_chrome_flexer',
+    baseName: 'Kazuma the Chrome-Flexer',
+    faction: 'Neon Yakuza-Trolls',
+    portrait: './assets/enemies/tier3/kazuma-chrome-flexer.jpg',
+    homeSuburb: 'shinjuku',
+    weaknessNote: 'Weakness: Slap of Disrespect strips his chrome armor; Blind halves his Cleave!',
+  },
+  {
+    id: 'brutus_velvet_sultan',
+    baseName: 'Brutus the Velvet Sultan',
+    faction: 'Velvet Cape Syndicate',
+    portrait: './assets/enemies/tier3/brutus-velvet-sultan.jpg',
+    homeSuburb: 'istanbul',
+    weaknessNote: 'Weakness: Folding Chair + Trolley Charge shatter his velvet guard cleanly!',
+  },
+  {
+    id: 'big_daddy_suede',
+    baseName: 'Big Daddy Suede',
+    faction: 'Chrome Alley Enforcers',
+    portrait: './assets/enemies/tier3/big-daddy-suede.jpg',
+    homeSuburb: null,
+    weaknessNote: 'Weakness: "What’s That Behind You?" ruins his big Pose-Down telegraph!',
+  },
+  {
+    id: 'baron_von_fume',
+    baseName: 'Baron Von Fume',
+    faction: 'Obsidian Swole-Cult',
+    portrait: './assets/enemies/tier3/baron-von-fume.jpg',
+    homeSuburb: null,
+    weaknessNote: 'Weakness: Low Blow cuts his Toxic Oil swing by 50% and breaks 2 Poise!',
+  },
+];
+
+// ============================================================================
+// 5 ILLUSTRATED TRAVELING MERCHANTS (Corner Store Arena)
+// ============================================================================
+export const MERCHANTS = [
+  {
+    id: 'shady_sal',
+    name: 'Shady Sal',
+    title: 'Back-Alley Trenchcoat Peddler',
+    portrait: './assets/merchants/shady-sal.jpg',
+    arena: ARENA_BACKDROPS.merchant,
+    quote: '"Psst! Hot meat pie, black-market tonic, or pocket sand—tell nobody Sal sent ya."',
+  },
+  {
+    id: 'big_kev',
+    name: 'Big Kev',
+    title: 'Corner-Store Supplement King',
+    portrait: './assets/merchants/big-kev.jpg',
+    arena: ARENA_BACKDROPS.merchant,
+    quote: '"For a Jónsson? Mate, I got the extra-spicy pies and banned 1985 gym juice."',
+  },
+  {
+    id: 'old_man_iron',
+    name: 'Old Man Iron',
+    title: 'Iron Anchor Veteran Spotter',
+    portrait: './assets/merchants/old-man-iron.jpg',
+    arena: ARENA_BACKDROPS.merchant,
+    quote: '"Trained with your old man Björn in ’74. Stock up and break those Syndicate crooks."',
+  },
+  {
+    id: 'barbs_pawn',
+    name: "Barb's Pawn",
+    title: 'Midnight Pawn & Street Props',
+    portrait: './assets/merchants/barbs-pawn.jpg',
+    arena: ARENA_BACKDROPS.merchant,
+    quote: '"No refunds, no receipts! Grab a pie, a tonic, or a dirty trick before the bell."',
+  },
+  {
+    id: 'synth_wave_stevie',
+    name: 'Synth-Wave Stevie',
+    title: 'Boombox & Neon Tape Hustler',
+    portrait: './assets/merchants/synth-wave-stevie.jpg',
+    arena: ARENA_BACKDROPS.merchant,
+    quote: '"Fresh basslines and hot snacks, baby! Pump the volume and crack some Poise!"',
+  },
+];
+
+export function pickMerchant(seedStr = '') {
+  const idx = seedStr
+    ? hashString(seedStr) % MERCHANTS.length
+    : Math.floor(Math.random() * MERCHANTS.length);
+  return MERCHANTS[idx];
+}
+
+export function getMerchantById(id) {
+  return MERCHANTS.find((m) => m.id === id) || MERCHANTS[0];
+}
+
+export function pickStreetMisfit(seedStr = '', unlockedTier = 1) {
+  const seed = seedStr ? hashString(seedStr) : Math.floor(Math.random() * 99999);
+  // Unlocked Tier 2+ suburbs have a 40% chance to ambush with a Tier 2 Syndicate Lieutenant (including Boris Romanov!)
+  const rollTier2 = unlockedTier >= 2 && (seed % 10) < 4;
+  const pool = rollTier2 ? TIER2_LIEUTENANTS : TIER1_MOBS;
+  return pool[seed % pool.length];
+}
+
+export function getStreetMisfitById(id) {
+  return STREET_MISFITS.find((m) => m.id === id) || TIER1_MOBS[0];
+}
+
+// ============================================================================
+// 5% RARE SPAWN: COMMISSIONER JULIAN "THE FIXER" STERLING + 1d3 GUARDS
+// Soft-missing portrait guarded cleanly until assets/enemies/rare/commissioner-sterling.jpg is uploaded!
+// ============================================================================
+export const COMMISSIONER_STERLING_ART = {
+  path: './assets/enemies/rare/commissioner-sterling.jpg',
+  available: false, // Soft-missing guard until uploaded
+};
+
+export function buildRareFixerConfig(guardCount = 2, suburbName = 'Nambour') {
+  const guards = Math.max(1, Math.min(3, Number(guardCount) || 2));
+  const totalHp = 84 + guards * 14;
+  const startBlock = 8 + guards * 5;
+  const poise = 3 + (guards >= 3 ? 1 : 0);
+
+  return {
+    id: `commissioner_sterling_g${guards}`,
+    name: `Commissioner Julian "The Fixer" Sterling (+${guards} Guard${guards > 1 ? 's' : ''})`,
+    shortName: 'The Fixer',
+    subtitle: `5% RARE ENCOUNTER · Syndicate Fixer & ${guards} Bodyguard${guards > 1 ? 's' : ''}`,
+    portrait: COMMISSIONER_STERLING_ART.available ? COMMISSIONER_STERLING_ART.path : null,
+    expectedPortraitPath: COMMISSIONER_STERLING_ART.path,
+    softMissingArt: !COMMISSIONER_STERLING_ART.available,
+    arena: ARENA_BACKDROPS.rare,
+    enemyTier: 2,
+    isRareFixer: true,
+    guardCount: guards,
+    isOverlord: false,
+    hp: totalHp,
+    poise,
+    startBlock,
+    startStrength: guards >= 3 ? 1 : 0,
+    goldReward: 75,
+    intelReward: 2,
+    stunName: 'Briefcase Spilled!',
+    stunDetail: 'Redacted files flying everywhere! Takes 1.5× dmg!',
+    introMsg: `"Your father Björn wouldn’t sell the Iron Anchor, Jónsson. Guards—handle this!" (${guards} Syndicate Guard${guards > 1 ? 's' : ''}!)`,
+    intents: [
+      { id: 'guards_rush', name: `${guards}× Syndicate Guards Rush`, type: 'attack', damage: 11 + guards * 2, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'bribe_ref', name: 'Bribe the Ref & Shield Wall', type: 'defend', damage: 0, block: 12 + guards * 2, strengthGain: 2, addsDazzled: false, warning: false },
+      { id: 'eviction_order', name: 'Iron Anchor Eviction Order', type: 'attack', damage: 17 + guards * 2, block: 0, strengthGain: 0, addsDazzled: true, warning: true },
+    ],
+  };
 }
 
 export function getOverlordIdentity(suburbName, weekKey, tier = 1, nemesisEntry = null) {
   const cleanSuburb = suburbName || 'Nambour';
   const key = cleanSuburb.toLowerCase();
   const seed = hashString(`${key}:${weekKey}:t${tier}`);
-  const faction = RIVAL_FACTIONS[seed % RIVAL_FACTIONS.length];
 
-  // Keep iconic Varek for Nambour Tier 1 (unless Rival Faction rotated in a later week/tier)
-  let baseName;
-  if (key === 'nambour' && tier === 1 && !weekKey.includes('wipe')) {
-    baseName = 'Varek';
-  } else if (key === 'shinjuku' && tier === 1 && !weekKey.includes('wipe')) {
-    baseName = 'Kazuma the Chrome-Flexer';
-  } else if (key === 'istanbul' && tier === 1 && !weekKey.includes('wipe')) {
-    baseName = 'Barbaros the Velvet Sultan';
+  let template;
+  if (!weekKey.includes('wipe') && tier === 1) {
+    template = TIER3_OVERLORDS.find((o) => o.homeSuburb === key) || TIER3_OVERLORDS[seed % TIER3_OVERLORDS.length];
   } else {
-    const first = OVERLORD_FIRST_NAMES[seed % OVERLORD_FIRST_NAMES.length];
-    const epithet = OVERLORD_EPITHETS[(seed >>> 3) % OVERLORD_EPITHETS.length];
-    baseName = `${first} ${epithet}`;
+    template = TIER3_OVERLORDS[seed % TIER3_OVERLORDS.length];
   }
+
+  const baseName = template.baseName;
+  const faction = weekKey.includes('wipe')
+    ? RIVAL_FACTIONS[seed % RIVAL_FACTIONS.length]
+    : template.faction;
 
   const isKingslayer = Boolean(nemesisEntry && nemesisEntry.active);
   const displayShort = isKingslayer && !baseName.includes('Kingslayer')
@@ -288,57 +558,31 @@ export function getOverlordIdentity(suburbName, weekKey, tier = 1, nemesisEntry 
     displayShort,
     fullName: `${displayShort}, Overlord of ${cleanSuburb}`,
     faction,
+    portrait: template.portrait,
+    weaknessNote: template.weaknessNote,
     isKingslayer,
   };
 }
 
-function pickOverlordPortrait(identity, suburbName) {
-  const name = String(identity.baseName || '').toLowerCase();
-  const faction = String(identity.faction || '').toLowerCase();
-  const sub = String(suburbName || '').toLowerCase();
-
-  if (
-    name.includes('velvet') ||
-    name.includes('sultan') ||
-    name.includes('barbaros') ||
-    sub === 'istanbul' ||
-    faction.includes('velvet') ||
-    faction.includes('corsair')
-  ) {
-    return './assets/overlord_sultan.jpg';
-  }
-  if (
-    name.includes('chrome') ||
-    name.includes('kazuma') ||
-    name.includes('neon') ||
-    sub === 'shinjuku' ||
-    faction.includes('yakuza')
-  ) {
-    return './assets/overlord_chrome.jpg';
-  }
-  if (
-    faction.includes('obsidian') ||
-    name.includes('malakor') ||
-    name.includes('drakus') ||
-    name.includes('gorgon') ||
-    name.includes('thrax') ||
-    name.includes('vexor')
-  ) {
-    return './assets/overlord_skull.jpg';
-  }
-  return './assets/varek.jpg';
-}
-
-export function buildOverlordConfig(suburbName, weekKey, tier = 1, nemesisEntry = null) {
+export function buildOverlordConfig(suburbName, weekKey, tier = 1, nemesisEntry = null, dossierActive = false) {
   const tierMeta = getTierMeta(tier);
   const identity = getOverlordIdentity(suburbName, weekKey, tier, nemesisEntry);
-  const portrait = pickOverlordPortrait(identity, suburbName);
 
   // Smooth early Turn 1 spike: cap Tier 1 opening Cleave at 16 DMG (18 DMG at Tier 2+)
   const openingCleaveDmg = tier <= 1 ? 16 : 18;
   const hp = 130;
   const poise = 4 + tierMeta.extraPoise;
   const slainHeir = nemesisEntry?.active ? nemesisEntry.lastSlainName : null;
+
+  // Redacted Dossier effect: -20% Final Boss Armor (Start Block, Enrage Block, Attack Block, Blinding Flex Block) + reveals weaknesses!
+  const armorScale = dossierActive ? 0.8 : 1;
+  const startBlock = Math.floor((tierMeta.startBlock || 0) * armorScale);
+  const enrageBlock = Math.floor((tierMeta.enrageBlock || 0) * armorScale);
+  const attackBlockGain = Math.floor((tierMeta.attackBlockGain || 0) * armorScale);
+  const flexBlock = Math.floor(14 * armorScale);
+
+  // Tier 3 Overlords always fight on the Kumite Floor arena
+  const arena = ARENA_BACKDROPS.tier3;
 
   return {
     id: `overlord_${suburbName.toLowerCase().replace(/[^a-z0-9]/g, '_')}_t${tier}`,
@@ -347,31 +591,37 @@ export function buildOverlordConfig(suburbName, weekKey, tier = 1, nemesisEntry 
     baseName: identity.baseName,
     suburb: suburbName,
     subtitle: `Tier ${tier} ${tierMeta.name} Overlord · ${identity.faction}`,
-    portrait,
+    portrait: identity.portrait,
+    arena,
+    enemyTier: tier,
     isOverlord: true,
     tier,
     tierMeta,
     faction: identity.faction,
     isKingslayer: identity.isKingslayer,
+    dossierApplied: Boolean(dossierActive),
+    weaknessNote: identity.weaknessNote,
     nemesisTaunt: slainHeir
       ? `HAHA! YOU FIGHT JUST LIKE ${slainHeir.split(' ')[0].toUpperCase()} DID!`
       : null,
     vengeanceBonusGold: identity.isKingslayer ? 50 : 0,
     hp,
     poise,
-    startBlock: tierMeta.startBlock,
-    attackBlockGain: tierMeta.attackBlockGain,
+    startBlock,
+    attackBlockGain,
     startStrength: tierMeta.startStrength,
     poisonBurn: tierMeta.poisonBurn,
     enrageStrength: tierMeta.enrageStrength,
-    enrageBlock: tierMeta.enrageBlock,
+    enrageBlock,
     hasEnrage: true,
     goldReward: tierMeta.goldReward,
-    stunName: 'Cape Tangled!',
-    stunDetail: 'Tripped over his velvet cape! Takes 1.5× dmg!',
-    introMsg: slainHeir
-      ? `KINGSLAYER NEMESIS! ${identity.displayShort} remembers slaying ${slainHeir}!`
-      : `${identity.displayShort} oils his pauldrons! (${tierMeta.twistLabel})`,
+    stunName: 'Guard Shattered!',
+    stunDetail: 'Reeling across the ring! Takes 1.5× dmg!',
+    introMsg: dossierActive
+      ? `📁 REDACTED DOSSIER! -20% Boss Armor! ${identity.weaknessNote}`
+      : slainHeir
+        ? `KINGSLAYER NEMESIS! ${identity.displayShort} remembers slaying ${slainHeir}!`
+        : `${identity.displayShort} oils his pauldrons! (${tierMeta.twistLabel})`,
     intents: [
       {
         id: 'ego_fueled_cleave',
@@ -388,7 +638,7 @@ export function buildOverlordConfig(suburbName, weekKey, tier = 1, nemesisEntry 
         name: 'Blinding Flex',
         type: 'defend',
         damage: 0,
-        block: 14,
+        block: flexBlock,
         strengthGain: 3,
         addsDazzled: false,
         warning: false,

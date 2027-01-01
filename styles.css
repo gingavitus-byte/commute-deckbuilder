@@ -4604,4 +4604,428 @@ button.intent-banner.intent-squintable {
   flex-shrink: 0;
 }
 
+/* ============================================================================
+   PHASE 5: 1980s ILLUSTRATED ASSETS, IRON ANCHOR GYM & JÓNSSON LORE
+   ============================================================================ */
+
+/* 16:9 Iron Anchor Gym (Est. 1972) Header Banner with Dark Bottom Scrim */
+.gym-hero-banner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2.5px solid var(--bronze);
+  background: #1b112c;
+  box-shadow:
+    0 3px 0 var(--ink),
+    0 0 18px rgba(232, 139, 58, 0.25),
+    inset 0 0 0 1.5px var(--ink);
+  margin-bottom: 10px;
+}
+
+.gym-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  display: block;
+}
+
+.gym-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(19, 11, 30, 0.08) 0%,
+    rgba(19, 11, 30, 0.34) 45%,
+    rgba(16, 8, 28, 0.92) 100%
+  );
+  pointer-events: none;
+}
+
+.gym-hero-copy {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 2;
+}
+
+.gym-hero-kicker {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--cyan-bright);
+  text-shadow: 0 1.5px 2px var(--ink);
+}
+
+.gym-hero-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffe89e;
+  text-shadow: 0 2px 0 var(--ink), 0 0 10px rgba(0, 0, 0, 0.85);
+}
+
+.gym-hero-oath {
+  margin: 2px 0 0;
+  font-size: 9.8px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #f8e8c8;
+  text-shadow: 0 1.5px 2px var(--ink);
+}
+
+/* Heir Selection & Bloodline Lore Oath */
+.heir-oath-banner {
+  margin: 3px 0 2px;
+  font-size: 9.8px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.28;
+  color: #ffe8b0;
+  text-shadow: 0 1.5px 2px var(--ink);
+}
+
+.bloodline-lore-box {
+  margin: 0 0 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(24, 14, 42, 0.78);
+  border: 1.5px solid rgba(201, 155, 59, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bloodline-lore-box strong {
+  font-family: var(--font-serif);
+  font-size: 11px;
+  color: #ffe89e;
+}
+
+.bloodline-lore-box span {
+  font-size: 9.5px;
+  color: var(--cyan-bright);
+  font-weight: 700;
+}
+
+.bloodline-lore-box em {
+  margin-top: 2px;
+  font-size: 9.8px;
+  line-height: 1.28;
+  color: var(--parchment);
+}
+
+/* Clean Illustrated Heir Portraits (No SVG head overlays!) */
+.heir-illustrated-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  display: block;
+  border-radius: inherit;
+}
+
+.hero-stage-portrait {
+  max-width: 122px;
+  max-height: 158px;
+  border-radius: 9px;
+  border: 2px solid var(--bronze-bright);
+  background: #1b112c;
+  overflow: hidden;
+  box-shadow:
+    0 3px 0 var(--ink),
+    inset 0 0 0 1.5px var(--ink),
+    0 0 12px rgba(62, 197, 232, 0.28);
+}
+
+.stage-heir-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+}
+
+.arrival-hero-avatar {
+  overflow: hidden;
+  padding: 0;
+}
+
+.wardrobe-avatar-frame {
+  overflow: hidden;
+  padding: 0;
+}
+
+.heir-portrait-frame {
+  overflow: hidden;
+  padding: 0;
+}
+
+.ledger-portrait-frame {
+  overflow: hidden;
+  padding: 0;
+}
+
+/* Compact Equipped Wardrobe Badges */
+.wardrobe-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.wardrobe-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 8.8px;
+  font-weight: 800;
+  color: #fff3c4;
+  background: linear-gradient(180deg, rgba(64, 34, 92, 0.92) 0%, rgba(28, 15, 48, 0.96) 100%);
+  border: 1.25px solid var(--bronze-bright);
+  box-shadow: 0 1.5px 0 var(--ink);
+  white-space: nowrap;
+}
+
+/* Tiered Combat Arena Backdrop Image */
+.stage-arena-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  opacity: 0.78;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Guarded Soft-Missing Fallback Card (Commissioner Sterling until portrait uploaded) */
+.enemy-soft-missing {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 8px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(201, 54, 54, 0.28) 0%, rgba(22, 12, 36, 0.96) 72%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(201, 155, 59, 0.08) 0px,
+      rgba(201, 155, 59, 0.08) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+}
+
+.soft-missing-stamp {
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1.5px solid #ff6b6b;
+  color: #ff9c9c;
+  font-family: var(--font-serif);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  background: rgba(88, 14, 24, 0.72);
+}
+
+.soft-missing-icon {
+  font-size: 28px;
+  line-height: 1.1;
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+
+.soft-missing-name {
+  font-family: var(--font-serif);
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #ffe89e;
+  line-height: 1.15;
+  text-shadow: 0 1.5px 2px var(--ink);
+}
+
+.soft-missing-sub {
+  font-size: 8.2px;
+  font-weight: 700;
+  color: #c9b9dc;
+}
+
+/* 5% Rare Syndicate Fixer Arrival Card + Redacted Dossier Strip */
+.rare-fixer-card {
+  border-color: #ff6b6b;
+  box-shadow:
+    0 3px 0 var(--ink),
+    0 0 18px rgba(201, 54, 54, 0.38);
+}
+
+.rare-fixer-banner {
+  position: relative;
+}
+
+.rare-scrim {
+  background: linear-gradient(180deg, rgba(44, 12, 28, 0.55) 0%, rgba(16, 8, 28, 0.86) 100%);
+}
+
+.fixer-classified-emblem {
+  position: absolute;
+  inset: 36px 0 6px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.fixer-classified-stamp {
+  padding: 2px 9px;
+  border-radius: 4px;
+  border: 1.5px solid #ffd36e;
+  background: rgba(145, 22, 34, 0.9);
+  color: #fff3c4;
+  font-family: var(--font-serif);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.fixer-classified-glyph {
+  font-size: 24px;
+  filter: drop-shadow(0 3px 0 var(--ink));
+}
+
+.fixer-tag {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  background: linear-gradient(180deg, #ef5757 0%, #991b22 100%);
+  color: #fff4d6;
+  border-color: #ffd36e;
+}
+
+.fixer-loot-row {
+  flex-wrap: wrap;
+}
+
+.fixer-cta-btn {
+  background: linear-gradient(180deg, #ff7059 0%, #c93636 58%, #821721 100%);
+}
+
+.dossier-active-strip {
+  margin: 6px 0 4px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(62, 197, 232, 0.22) 0%, rgba(22, 48, 72, 0.88) 100%);
+  border: 1.5px solid var(--cyan-bright);
+  color: #dffaff;
+  font-size: 9.6px;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+.gym-dossier-strip {
+  margin: 0 0 8px;
+}
+
+.mini-stat.dossier {
+  background: rgba(24, 90, 122, 0.85);
+  border-color: var(--cyan-bright);
+  color: #e4fbff;
+}
+
+/* Illustrated Merchant Arrival Banner (Corner Store Backdrop + Portrait) */
+.merchant-art-banner {
+  position: relative;
+  height: 98px;
+  overflow: hidden;
+  border-bottom: 2px solid var(--bronze);
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.merchant-backdrop-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  z-index: 0;
+}
+
+.merchant-portrait-thumb {
+  position: relative;
+  z-index: 2;
+  width: 68px;
+  height: 80px;
+  flex: 0 0 68px;
+  object-fit: cover;
+  object-position: center 15%;
+  border-radius: 8px;
+  border: 2px solid var(--bronze-bright);
+  box-shadow: 0 2.5px 0 var(--ink);
+  background: #1a102b;
+}
+
+.merchant-banner-copy {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.merchant-banner-title {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.15;
+  color: #fff4d6;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+/* Illustrated Card Artwork inside .card-art (keeps dynamic cost/damage/text overlays crisp!) */
+.tarot-card .card-head {
+  padding-left: 17px;
+  padding-right: 6px;
+}
+
+.card-art.has-art-img {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+}
+
+
 

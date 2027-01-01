@@ -4,12 +4,15 @@
 import { sfx } from './audio.js';
 import {
   addStolenGold,
+  BLOODLINE_LORE,
   buyGymUpgrade,
   crownHeir,
   generateHeirCandidates,
   getGymUpgradeCost,
+  getHeirPortrait,
   getHeroMaxHp,
   getPreFightRitual,
+  grantRedactedDossierReward,
   GYM_UPGRADES,
   hasTrait,
   HEIR_TRAITS,
@@ -38,9 +41,16 @@ import {
   resolveEnemyAction,
   startNextPlayerTurn,
 } from './combat.js';
-import { getTierMeta, STREET_MISFITS } from './enemies.js';
+import {
+  ARENA_BACKDROPS,
+  buildRareFixerConfig,
+  getArenaForTier,
+  getMerchantById,
+  getStreetMisfitById,
+  getTierMeta,
+} from './enemies.js';
 import { haptics } from './haptics.js';
-import { describeBrawlerLook, renderBrawlerSVG } from './portrait.js';
+import { describeBrawlerLook } from './portrait.js';
 import {
   downloadTrophyCardPng,
   renderHeirTrophyCard,
@@ -54,7 +64,7 @@ import {
   getActiveOverlordPreview,
   getCellCooldownRemainingMs,
   getCurrentWeekKey,
-  getEquippedVisualKeys,
+  getEquippedCosmeticItems,
   getNextMondayResetLabel,
   getSuburbOverlordSummary,
   isSuburbSecured,
@@ -112,6 +122,7 @@ const dom = {
   devGpsIstanbul: document.getElementById('dev-gps-istanbul'),
   devGpsRandom: document.getElementById('dev-gps-random'),
   devForceEncounter: document.getElementById('dev-force-encounter'),
+  devSpawnFixer: document.getElementById('dev-spawn-fixer'),
   devGrantIntel: document.getElementById('dev-grant-intel'),
   devWeeklyWipe: document.getElementById('dev-weekly-wipe'),
   devHeirs: document.getElementById('dev-heirs'),
@@ -144,8 +155,11 @@ const dom = {
   tabWardrobe: document.getElementById('tab-wardrobe'),
   tabLedger: document.getElementById('tab-ledger'),
 
+  combatArenaBg: document.getElementById('combat-arena-bg'),
   combatEnemyName: document.getElementById('combat-enemy-name'),
   enemyPortraitImg: document.getElementById('enemy-portrait-img'),
+  enemySoftMissingCard: document.getElementById('enemy-soft-missing-card'),
+  enemySoftMissingName: document.getElementById('enemy-soft-missing-name'),
   enemyHpHalfMarker: document.getElementById('enemy-hp-half-marker'),
   enemyIntent: document.getElementById('enemy-intent'),
   intentIcon: document.getElementById('intent-icon'),
@@ -398,6 +412,19 @@ async function openTrophyCardModal(status = 'active', slainBy = null) {
   }
 }
 
+function renderWardrobeBadgesHtml(worldState, maxBadges = 3) {
+  const items = getEquippedCosmeticItems(worldState);
+  if (items.length === 0) return '';
+  return `
+    <div class="wardrobe-badge-row" aria-label="Equipped Wardrobe Heirlooms">
+      ${items
+        .slice(0, maxBadges)
+        .map((item) => `<span class="wardrobe-mini-badge">🏅 ${item.name}</span>`)
+        .join('')}
+    </div>
+  `;
+}
+
 function renderTopBloodline() {
   const hero = bloodline.currentHero;
   dom.heroGenBadge.textContent = `GEN ${toRoman(hero.generation)}`;
@@ -407,12 +434,12 @@ function renderTopBloodline() {
   dom.goldBadge.textContent = `${bloodline.gold}G`;
   dom.playerHeroTag.textContent = hero.name.split(' ')[0];
 
-  if (dom.heroHudPortrait && hero.look) {
-    const equippedKeys = getEquippedVisualKeys(world);
-    dom.heroHudPortrait.innerHTML = renderBrawlerSVG(hero.look, 'full', equippedKeys, { transparentBg: true });
+  if (dom.heroHudPortrait) {
+    const portraitSrc = getHeirPortrait(hero);
+    dom.heroHudPortrait.innerHTML = `<img src="${portraitSrc}" alt="${hero.name}" class="heir-illustrated-img stage-heir-img" draggable="false" />`;
     dom.heroHudPortrait.setAttribute(
       'aria-label',
-      `${hero.name} (${describeBrawlerLook(hero.look)})`
+      `${hero.name} (${hero.className})`
     );
   }
 }
@@ -452,10 +479,10 @@ function renderArrivalScreen() {
   const loc = world.location;
   const terr = ensureTerritory(world, loc.suburb);
   const hero = bloodline.currentHero;
-  const equippedKeys = getEquippedVisualKeys(world);
   const isHome = Boolean(world.homeCellId && world.homeCellId === loc.cellId);
   const secured = isSuburbSecured(world, terr.name);
-  const overlord = getActiveOverlordPreview(world);
+  const dossierActive = Boolean(bloodline.redactedDossierActive);
+  const overlord = getActiveOverlordPreview(world, dossierActive);
   const cooldownMs = getCellCooldownRemainingMs(world, loc.cellId);
 
   if (!world.activeEncounter || world.activeEncounter.cellId !== loc.cellId) {
@@ -487,23 +514,23 @@ function renderArrivalScreen() {
   if (isHome && enc.type === 'sanctuary') {
     const activeRitualObj = getPreFightRitual(hero.activeRitual);
     encounterCardHtml = `
-      <div id="arrival-sanctuary-banner" class="arrival-card sanctuary-card sanctuary-banner-clickable" role="button" tabindex="0" aria-label="Open Home Garage Gym">
+      <div id="arrival-sanctuary-banner" class="arrival-card sanctuary-card sanctuary-banner-clickable" role="button" tabindex="0" aria-label="Open Iron Anchor Gym">
         <div class="bronze-rivets" aria-hidden="true">
           <span class="rivet tl"></span><span class="rivet tr"></span>
           <span class="rivet bl"></span><span class="rivet br"></span>
         </div>
         <div class="arrival-kicker-row sanctuary-kicker-safe">
           <span class="arrival-tag sanctuary-tag">🏠 HOME SANCTUARY</span>
-          <span class="arrival-sub-tag">SAFE CAMP · NO AMBUSHES</span>
+          <span class="arrival-sub-tag">IRON ANCHOR · EST. 1972</span>
         </div>
-        <h2 class="arrival-card-title">Garage Gym &amp; Recovery Camp</h2>
+        <h2 class="arrival-card-title">${BLOODLINE_LORE.gymName}</h2>
         <p class="arrival-card-copy">
           ${activeRitualObj ? `Primed: <strong>${activeRitualObj.icon} ${activeRitualObj.name}</strong> · ` : ''}
-          Tap anywhere to open Pre-Fight Rituals, Street Gear Loadout &amp; Bloodline Upgrades!
+          Tap to open Pre-Fight Rituals, Street Gear Loadout &amp; Jónsson Bloodline Upgrades!
         </p>
         <div class="sanctuary-banner-actions">
           <button id="sanctuary-open-gym-btn" class="primary-cta-btn" type="button">
-            🏋️ OPEN GARAGE GYM →
+            🏋️ OPEN IRON ANCHOR GYM →
           </button>
           <button id="sanctuary-rest-btn" class="secondary-btn" type="button">
             Rest Full (${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · Clear ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}` : ''})
@@ -511,18 +538,52 @@ function renderArrivalScreen() {
         </div>
       </div>
     `;
-  } else if (enc.type === 'ambush') {
-    const misfit = STREET_MISFITS.find((m) => m.id === enc.enemyId) || STREET_MISFITS[0];
+  } else if (enc.type === 'rare_fixer') {
+    const guardCount = enc.guardCount || 2;
+    const fixerCfg = buildRareFixerConfig(guardCount, loc.suburb);
     encounterCardHtml = `
-      <div class="arrival-card ambush-card">
+      <div class="arrival-card rare-fixer-card">
+        <div class="bronze-rivets" aria-hidden="true">
+          <span class="rivet tl"></span><span class="rivet tr"></span>
+          <span class="rivet bl"></span><span class="rivet br"></span>
+        </div>
+        <div class="arrival-art-banner rare-fixer-banner">
+          <img src="${ARENA_BACKDROPS.rare}" alt="Syndicate Drop" class="arrival-art-img" draggable="false" />
+          <div class="arrival-art-scrim rare-scrim"></div>
+          <div class="fixer-classified-emblem" aria-hidden="true">
+            <span class="fixer-classified-stamp">5% RARE · CLASSIFIED</span>
+            <span class="fixer-classified-glyph">🕶️📁</span>
+          </div>
+          <span class="arrival-tag fixer-tag">★ RARE SYNDICATE FIXER</span>
+          <span class="arrival-stakes-tag">+${guardCount} GUARD${guardCount > 1 ? 'S' : ''} · NON-LETHAL</span>
+        </div>
+        <div class="arrival-card-body">
+          <h2 class="arrival-card-title">${fixerCfg.name}</h2>
+          <p class="arrival-card-copy">${fixerCfg.introMsg}</p>
+          <div class="arrival-reward-row fixer-loot-row">
+            <span>📁 Redacted Dossier (-20% Boss Armor)</span>
+            <span>💰 +75G · +2 Intel</span>
+            <span>★ Rare Card</span>
+          </div>
+          <button id="start-fixer-btn" class="primary-cta-btn fixer-cta-btn" type="button">
+            INTERCEPT THE FIXER! (CLAIM DOSSIER)
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (enc.type === 'ambush') {
+    const misfit = getStreetMisfitById(enc.enemyId);
+    const tierBadge = misfit.enemyTier === 2 ? '⚔ TIER 2 LIEUTENANT' : '⚔ TIER 1 STREET AMBUSH';
+    encounterCardHtml = `
+      <div class="arrival-card ambush-card${misfit.enemyTier === 2 ? ' is-lieutenant' : ''}">
         <div class="bronze-rivets" aria-hidden="true">
           <span class="rivet tl"></span><span class="rivet tr"></span>
           <span class="rivet bl"></span><span class="rivet br"></span>
         </div>
         <div class="arrival-art-banner">
-          <img src="${misfit.portrait}" alt="${misfit.name}" class="arrival-art-img" />
+          <img src="${misfit.portrait}" alt="${misfit.name}" class="arrival-art-img" draggable="false" />
           <div class="arrival-art-scrim"></div>
-          <span class="arrival-tag ambush-tag">⚔ STREET AMBUSH</span>
+          <span class="arrival-tag ambush-tag">${tierBadge}</span>
           <span class="arrival-stakes-tag">NON-LETHAL · SCAR ON LOSS</span>
         </div>
         <div class="arrival-card-body">
@@ -540,48 +601,55 @@ function renderArrivalScreen() {
       </div>
     `;
   } else if (enc.type === 'merchant') {
+    const merchant = getMerchantById(enc.merchantId);
     encounterCardHtml = `
       <div class="arrival-card merchant-card">
         <div class="bronze-rivets" aria-hidden="true">
           <span class="rivet tl"></span><span class="rivet tr"></span>
           <span class="rivet bl"></span><span class="rivet br"></span>
         </div>
-        <div class="arrival-kicker-row">
-          <span class="arrival-tag merchant-tag">🛒 TRAVELING MERCHANT</span>
-          <span class="arrival-sub-tag">TRENCHCOAT WARES</span>
-        </div>
-        <h2 class="arrival-card-title">Shady Alley Peddler</h2>
-        <p class="arrival-card-copy">"Psst! Need a hot pie, illegal gym tonic, or some pocket sand for the Overlord?"</p>
-        <div class="merchant-items">
-          <div class="merchant-row">
-            <div>
-              <strong>🥧 Hot Meat Pie Heal</strong>
-              <span>Restore +25 HP immediately</span>
-            </div>
-            <button type="button" class="shop-buy-btn" data-shop="heal" ${enc.boughtHeal || bloodline.gold < 20 || hero.currentHp >= hero.maxHp ? 'disabled' : ''}>
-              ${enc.boughtHeal ? 'SOLD' : '20G'}
-            </button>
-          </div>
-          <div class="merchant-row">
-            <div>
-              <strong>🧪 Adrenaline Tonic</strong>
-              <span>Next fight: +1⚡ Turn 1 &amp; +2 DMG</span>
-            </div>
-            <button type="button" class="shop-buy-btn" data-shop="tonic" ${enc.boughtTonic || hero.tonicActive || bloodline.gold < 30 ? 'disabled' : ''}>
-              ${enc.boughtTonic || hero.tonicActive ? 'ACTIVE' : '30G'}
-            </button>
-          </div>
-          <div class="merchant-row">
-            <div>
-              <strong>📜 Scroll: Pocket Sand!</strong>
-              <span>Next fight: 0⚡ 4 dmg, Blind &amp; 1 Poise</span>
-            </div>
-            <button type="button" class="shop-buy-btn" data-shop="scroll" ${enc.boughtScroll || bloodline.gold < 25 ? 'disabled' : ''}>
-              ${enc.boughtScroll ? 'BOUGHT' : '25G'}
-            </button>
+        <div class="merchant-art-banner">
+          <img src="${merchant.arena || ARENA_BACKDROPS.merchant}" alt="Corner Store Backdrop" class="merchant-backdrop-img" draggable="false" />
+          <div class="arrival-art-scrim"></div>
+          <img src="${merchant.portrait}" alt="${merchant.name}" class="merchant-portrait-thumb" draggable="false" />
+          <div class="merchant-banner-copy">
+            <span class="arrival-tag merchant-tag">🛒 ${merchant.title}</span>
+            <h2 class="arrival-card-title merchant-banner-title">${merchant.name}</h2>
           </div>
         </div>
-        <button id="leave-encounter-btn" class="secondary-btn" type="button">Move Along (Complete Cell)</button>
+        <div class="arrival-card-body">
+          <p class="arrival-card-copy">${merchant.quote}</p>
+          <div class="merchant-items">
+            <div class="merchant-row">
+              <div>
+                <strong>🥧 Hot Meat Pie Heal</strong>
+                <span>Restore +25 HP immediately</span>
+              </div>
+              <button type="button" class="shop-buy-btn" data-shop="heal" ${enc.boughtHeal || bloodline.gold < 20 || hero.currentHp >= hero.maxHp ? 'disabled' : ''}>
+                ${enc.boughtHeal ? 'SOLD' : '20G'}
+              </button>
+            </div>
+            <div class="merchant-row">
+              <div>
+                <strong>🧪 Adrenaline Tonic</strong>
+                <span>Next fight: +1⚡ Turn 1 &amp; +2 DMG</span>
+              </div>
+              <button type="button" class="shop-buy-btn" data-shop="tonic" ${enc.boughtTonic || hero.tonicActive || bloodline.gold < 30 ? 'disabled' : ''}>
+                ${enc.boughtTonic || hero.tonicActive ? 'ACTIVE' : '30G'}
+              </button>
+            </div>
+            <div class="merchant-row">
+              <div>
+                <strong>📜 Scroll: Pocket Sand!</strong>
+                <span>Next fight: 0⚡ 4 dmg, Blind &amp; 1 Poise</span>
+              </div>
+              <button type="button" class="shop-buy-btn" data-shop="scroll" ${enc.boughtScroll || bloodline.gold < 25 ? 'disabled' : ''}>
+                ${enc.boughtScroll ? 'BOUGHT' : '25G'}
+              </button>
+            </div>
+          </div>
+          <button id="leave-encounter-btn" class="secondary-btn" type="button">Move Along (Complete Cell)</button>
+        </div>
       </div>
     `;
   } else if (enc.type === 'shrine') {
@@ -643,7 +711,7 @@ function renderArrivalScreen() {
       <div class="overlord-top">
         <div class="overlord-title-col">
           <span class="overlord-kicker">
-            ${overlord.isKingslayer ? '☠ KINGSLAYER NEMESIS · +50G BOUNTY' : `SUBURB OVERLORD · ${overlord.faction}`}
+            ${overlord.isKingslayer ? '☠ KINGSLAYER NEMESIS · +50G BOUNTY' : `TIER 3 OVERLORD · ${overlord.faction}`}
           </span>
           <h3 class="overlord-name">${overlord.name}</h3>
         </div>
@@ -651,6 +719,11 @@ function renderArrivalScreen() {
           ${secured ? '✓ SECURED' : `INTEL ${terr.intel}/3`}
         </span>
       </div>
+      ${
+        dossierActive
+          ? `<div class="dossier-active-strip">📁 REDACTED DOSSIER ACTIVE: -20% Boss Armor · Weaknesses Revealed!</div>`
+          : ''
+      }
       <div class="intel-bar-row">
         <span class="intel-label">BOSS INTEL</span>
         <div class="intel-pips">${intelPipsHtml}</div>
@@ -682,18 +755,22 @@ function renderArrivalScreen() {
         ${gpsToast ? `<p class="gps-toast">${gpsToast}</p>` : ''}
       </div>
 
-      <!-- Compact Hero Arrival Status Strip -->
+      <!-- Compact Hero Arrival Status Strip (Clean Illustrated Portrait + Wardrobe Badges) -->
       <div class="arrival-hero-strip">
-        <div class="arrival-hero-avatar">${renderBrawlerSVG(hero.look, 'bust', equippedKeys)}</div>
+        <div class="arrival-hero-avatar">
+          <img src="${getHeirPortrait(hero)}" alt="${hero.name}" class="heir-illustrated-img" draggable="false" />
+        </div>
         <div class="arrival-hero-info">
           <div class="arrival-hero-name">${hero.name} <small>Gen ${toRoman(hero.generation)} · ${hero.className}</small></div>
           <div class="arrival-hero-stats">
             <span class="mini-stat hp">♥ ${hero.currentHp}/${hero.maxHp}</span>
             ${hero.scars > 0 ? `<span class="mini-stat scar">✕ ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}</span>` : '<span class="mini-stat ok">No Scars</span>'}
             ${getPreFightRitual(hero.activeRitual) ? `<span class="mini-stat ritual">${getPreFightRitual(hero.activeRitual).icon} ${getPreFightRitual(hero.activeRitual).shortName}</span>` : ''}
+            ${dossierActive ? '<span class="mini-stat dossier">📁 Dossier</span>' : ''}
             ${hero.tonicActive ? '<span class="mini-stat buff">🧪 Tonic</span>' : ''}
             ${hero.scrollCards.length > 0 ? '<span class="mini-stat buff">📜 Sand</span>' : ''}
           </div>
+          ${renderWardrobeBadgesHtml(world, 2)}
         </div>
       </div>
     </div>
@@ -733,50 +810,25 @@ function renderArrivalScreen() {
     sfx.catchBreath();
     gpsToast = res.clearedScars > 0
       ? `Rested! Healed to ${res.healedTo} HP & cleared ${res.clearedScars} Scar card(s)!`
-      : `Rested at Home Sanctuary! Full ${res.healedTo} HP.`;
+      : `Rested at Iron Anchor Gym! Full ${res.healedTo} HP.`;
     renderTopBloodline();
     renderArrivalScreen();
   });
 
-  dom.arrivalContent.querySelectorAll('[data-ritual-pick]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const res = selectPreFightRitual(bloodline, btn.dataset.ritualPick);
-      if (res.ok) {
-        if (res.ritual.id === 'mixtape') {
-          sfx.mixtapeHype();
-        } else {
-          sfx.ritualActivate();
-        }
-        const extras = [];
-        if (res.clearedScars > 0) extras.push(`cleared ${res.clearedScars} Scar(s)`);
-        if (res.healedAmount > 0) extras.push(`+${res.healedAmount} HP`);
-        const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
-        gpsToast = `${res.ritual.icon} ${res.ritual.name} primed for your next fight!${suffix}`;
-        renderTopBloodline();
-        renderArrivalScreen();
-      } else if (res.reason) {
-        gpsToast = res.reason;
-        renderArrivalScreen();
-      }
-    });
-  });
-
-  dom.arrivalContent.querySelectorAll('[data-gym-buy]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const res = buyGymUpgrade(bloodline, btn.dataset.gymBuy);
-      if (res.ok) {
-        sfx.coinSteal();
-        gpsToast = `Garage Gym upgraded to Lv ${res.newLevel}!`;
-        renderTopBloodline();
-        renderArrivalScreen();
-      }
-    });
+  document.getElementById('start-fixer-btn')?.addEventListener('click', () => {
+    const fixerCfg = buildRareFixerConfig(enc.guardCount || 2, loc.suburb);
+    haptics.tap();
+    sfx.enrageRoar();
+    startCombatWithEnemy(fixerCfg);
   });
 
   document.getElementById('start-ambush-btn')?.addEventListener('click', () => {
-    const misfit = STREET_MISFITS.find((m) => m.id === enc.enemyId) || STREET_MISFITS[0];
+    const misfit = getStreetMisfitById(enc.enemyId);
     sfx.cardSelect();
-    startCombatWithEnemy(misfit);
+    startCombatWithEnemy({
+      ...misfit,
+      arena: enc.arena || misfit.arena || getArenaForTier(misfit.enemyTier || 1, loc.cellId),
+    });
   });
 
   dom.arrivalContent.querySelectorAll('[data-shop]').forEach((btn) => {
@@ -860,18 +912,19 @@ function renderArrivalScreen() {
   document.getElementById('challenge-overlord-btn')?.addEventListener('click', () => {
     if (terr.intel < 3) return;
     sfx.enrageRoar();
-    const bossCfg = getActiveOverlordPreview(world);
+    const bossCfg = getActiveOverlordPreview(world, Boolean(bloodline.redactedDossierActive));
     startCombatWithEnemy(bossCfg);
   });
 }
 
 // ============================================================================
-// SCREEN 2: HOME GARAGE GYM (1-TAP DEDICATED TAB)
+// SCREEN 2: IRON ANCHOR GYM (EST. 1972) — 1-TAP DEDICATED TAB
 // ============================================================================
 function renderGymScreen() {
   const hero = bloodline.currentHero;
   const activeRitualObj = getPreFightRitual(hero.activeRitual);
   const homeLabel = world.homeLabel || `${world.location.street}, ${world.location.suburb}`;
+  const dossierActive = Boolean(bloodline.redactedDossierActive);
 
   const ritualsHtml = PRE_FIGHT_RITUALS.map((r) => {
     const isSelected = hero.activeRitual === r.id;
@@ -928,12 +981,27 @@ function renderGymScreen() {
       cards: '2× Bob & Weave (6 Blk · 8 Counter & 1 Poise)',
     },
     {
+      icon: '🥤',
+      slot: 'Gym Stash',
+      name: 'Pre-Workout Surge',
+      cards: '1× Pre-Workout Surge (0⚡ · Draw 1 · +1⚡ · Exhaust)',
+    },
+    {
       icon: '★',
       slot: 'Signature Dirty Moves',
       name: '5× Dirty Street Tricks',
       cards: 'Throat Jab, Low Blow, Slap of Disrespect, Crow Peck, What’s That Behind You?',
     },
   ];
+
+  if (Array.isArray(hero.rareCards) && hero.rareCards.includes('redacted_dossier_card')) {
+    gearSlots.push({
+      icon: '📁',
+      slot: 'Rare Syndicate Intel',
+      name: 'Redacted Dossier',
+      cards: '1× Redacted Dossier (0⚡ · Strip ALL Block · Weak + Blind · 2 Poise · Draw 1)',
+    });
+  }
 
   const gearHtml = gearSlots
     .map(
@@ -968,11 +1036,27 @@ function renderGymScreen() {
   }).join('');
 
   dom.gymContent.innerHTML = `
-    <div class="wardrobe-header">
-      <h1 class="screen-title">Home Garage Gym</h1>
-      <p class="screen-sub">Sanctuary Camp (${homeLabel}) · Rest, prime a Ritual, inspect Gear &amp; upgrade the Bloodline.</p>
-      ${gpsToast ? `<p class="gps-toast gym-toast">${gpsToast}</p>` : ''}
+    <div class="gym-hero-banner">
+      <img
+        src="${BLOODLINE_LORE.gymHeader}"
+        alt="${BLOODLINE_LORE.gymName}"
+        class="gym-hero-img"
+        draggable="false"
+      />
+      <div class="gym-hero-scrim" aria-hidden="true"></div>
+      <div class="gym-hero-copy">
+        <span class="gym-hero-kicker">FOUNDED BY ${BLOODLINE_LORE.patriarch.toUpperCase()}</span>
+        <h1 class="gym-hero-title">${BLOODLINE_LORE.gymName}</h1>
+        <p class="gym-hero-oath">“${BLOODLINE_LORE.oath}”</p>
+      </div>
     </div>
+
+    ${gpsToast ? `<p class="gps-toast gym-toast">${gpsToast}</p>` : ''}
+    ${
+      dossierActive
+        ? `<div class="dossier-active-strip gym-dossier-strip">📁 REDACTED DOSSIER SECURED · -20% Final Boss Armor &amp; Weaknesses Revealed!</div>`
+        : ''
+    }
 
     <div class="arrival-card sanctuary-card">
       <div class="bronze-rivets" aria-hidden="true">
@@ -981,7 +1065,7 @@ function renderGymScreen() {
       </div>
       <div class="arrival-kicker-row sanctuary-kicker-safe">
         <span class="arrival-tag sanctuary-tag">🏠 RECOVERY CAMP</span>
-        <span class="arrival-sub-tag">${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · ${hero.scars} SCAR${hero.scars > 1 ? 'S' : ''}` : ' · NO SCARS'}</span>
+        <span class="arrival-sub-tag">${homeLabel}</span>
       </div>
       <button id="gym-rest-btn" class="primary-cta-btn" type="button">
         Rest &amp; Heal Full (${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · Clear ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}` : ''})
@@ -994,14 +1078,14 @@ function renderGymScreen() {
       <div id="sanctuary-ritual-list" class="ritual-list">${ritualsHtml}</div>
 
       <div class="sanctuary-subhead">
-        <span class="sanctuary-subhead-title">🏋️ Permanent Bloodline Upgrades</span>
+        <span class="sanctuary-subhead-title">🏋️ Permanent Jónsson Upgrades</span>
         <span class="sanctuary-subhead-note">💰 ${bloodline.gold}G Treasury</span>
       </div>
       <div class="gym-list">${gymHtml}</div>
 
       <div class="sanctuary-subhead">
         <span class="sanctuary-subhead-title">🥊 Street Gear Loadout</span>
-        <span class="sanctuary-subhead-note">14-Card Brawler Deck</span>
+        <span class="sanctuary-subhead-note">${14 + (hero.rareCards?.length || 0)}-Card Brawler Deck</span>
       </div>
       <div class="gear-loadout-list">${gearHtml}</div>
     </div>
@@ -1013,7 +1097,7 @@ function renderGymScreen() {
     sfx.catchBreath();
     gpsToast = res.clearedScars > 0
       ? `Rested! Healed to ${res.healedTo} HP & cleared ${res.clearedScars} Scar card(s)!`
-      : `Rested at Garage Gym! Full ${res.healedTo} HP.`;
+      : `Rested at Iron Anchor Gym! Full ${res.healedTo} HP.`;
     renderTopBloodline();
     renderGymScreen();
   });
@@ -1048,7 +1132,7 @@ function renderGymScreen() {
       if (res.ok) {
         haptics.tap();
         sfx.coinSteal();
-        gpsToast = `Garage Gym upgraded to Lv ${res.newLevel}!`;
+        gpsToast = `Iron Anchor Gym upgraded to Lv ${res.newLevel}!`;
         renderTopBloodline();
         renderGymScreen();
       }
@@ -1061,7 +1145,7 @@ function renderGymScreen() {
 // ============================================================================
 function renderWardrobeScreen() {
   const hero = bloodline.currentHero;
-  const equippedKeys = getEquippedVisualKeys(world);
+  const equippedItems = getEquippedCosmeticItems(world);
   const equippedIds = new Set(Object.values(world.equippedSlots || {}));
 
   const wardrobeListHtml = world.wardrobe.length > 0
@@ -1101,18 +1185,19 @@ function renderWardrobeScreen() {
   dom.wardrobeContent.innerHTML = `
     <div class="wardrobe-header">
       <h1 class="screen-title">The Provenance Wardrobe</h1>
-      <p class="screen-sub">Family Heirloom cosmetics survive Heir death &amp; display live on your brawler.</p>
+      <p class="screen-sub">Family Heirloom trophies survive Heir death &amp; display as stamped badges beside your brawler.</p>
     </div>
 
     <div class="wardrobe-showcase">
       <div class="wardrobe-avatar-frame">
-        ${renderBrawlerSVG(hero.look, 'full', equippedKeys)}
+        <img src="${getHeirPortrait(hero)}" alt="${hero.name}" class="heir-illustrated-img" draggable="false" />
       </div>
       <div class="wardrobe-hero-meta">
         <span class="wardrobe-hero-name">${hero.name}</span>
         <span class="wardrobe-hero-sub">Gen ${toRoman(hero.generation)} · ${hero.className}</span>
         <span class="wardrobe-hero-look">${describeBrawlerLook(hero.look)}</span>
-        <span class="wardrobe-equipped-count">Wearing ${equippedKeys.length} Trophy Cosmetic${equippedKeys.length === 1 ? '' : 's'}</span>
+        <span class="wardrobe-equipped-count">Equipped Badges: ${equippedItems.length} Trophy Heirloom${equippedItems.length === 1 ? '' : 's'}</span>
+        ${renderWardrobeBadgesHtml(world, 4)}
         <button id="wardrobe-share-trophy-btn" class="wardrobe-share-btn" type="button">🏆 Share Trophy Card</button>
       </div>
     </div>
@@ -1136,7 +1221,7 @@ function renderWardrobeScreen() {
 }
 
 // ============================================================================
-// SCREEN 3: STYLIZED PARCHMENT TERRITORY LEDGER (NO LIVE WALKING MAP)
+// SCREEN 4: STYLIZED PARCHMENT TERRITORY LEDGER (NO LIVE WALKING MAP)
 // ============================================================================
 function renderLedgerScreen() {
   const territories = Object.values(world.territories || {});
@@ -1194,7 +1279,7 @@ function renderLedgerScreen() {
         `
       )
       .join('')
-    : '<p class="parchment-empty">No Overlord has claimed a McBrawl life yet. Keep your guard up!</p>';
+    : '<p class="parchment-empty">No Overlord has claimed a Jónsson life yet. Keep your guard up!</p>';
 
   dom.ledgerContent.innerHTML = `
     <div class="parchment-ledger-sheet">
@@ -1300,11 +1385,22 @@ function renderEnemy() {
   const intent = getCurrentIntent(state);
   const needsSquint = hasTrait(state.hero, 'forgot_glasses') && !state.intentRevealed;
 
-  dom.combatEnemyName.textContent = enemy.name;
-  if (dom.enemyPortraitImg.getAttribute('src') !== enemy.portrait) {
-    dom.enemyPortraitImg.setAttribute('src', enemy.portrait);
+  if (dom.combatArenaBg && state.arena && dom.combatArenaBg.getAttribute('src') !== state.arena) {
+    dom.combatArenaBg.setAttribute('src', state.arena);
   }
-  dom.enemyPortraitImg.alt = enemy.name;
+
+  dom.combatEnemyName.textContent = enemy.name;
+  const useSoftMissing = Boolean(enemy.softMissingArt || !enemy.portrait);
+  dom.enemyPortraitImg.classList.toggle('hidden', useSoftMissing);
+  dom.enemySoftMissingCard.classList.toggle('hidden', !useSoftMissing);
+  if (useSoftMissing) {
+    dom.enemySoftMissingName.textContent = enemy.shortName || enemy.name;
+  } else {
+    if (dom.enemyPortraitImg.getAttribute('src') !== enemy.portrait) {
+      dom.enemyPortraitImg.setAttribute('src', enemy.portrait);
+    }
+    dom.enemyPortraitImg.alt = enemy.name;
+  }
   dom.enemyHpHalfMarker.classList.toggle('hidden', !enemy.hasEnrage);
 
   const bannerClasses = ['intent-banner', `intent-${intent.type}`];
@@ -1564,13 +1660,17 @@ function renderHand() {
     const costLabel = def.unplayable ? '✖' : String(effCost);
     const costExtraClass = discounted ? ' cost-discounted' : '';
 
+    const cardArtHtml = def.artImage
+      ? `<div class="card-art has-art-img" aria-hidden="true"><img src="${def.artImage}" alt="${def.name}" class="card-art-img" draggable="false" /></div>`
+      : `<div class="card-art" aria-hidden="true">${def.icon}</div>`;
+
     btn.innerHTML = `
       ${signatureBadge}
       <span class="card-cost${costExtraClass}" aria-hidden="true"><span class="card-cost-num">${costLabel}</span></span>
       <div class="card-head">
         <span class="card-title">${titleText}</span>
       </div>
-      <div class="card-art" aria-hidden="true">${def.icon}</div>
+      ${cardArtHtml}
       <div class="card-body">
         <p class="card-rules">${def.describe(ctx)}</p>
       </div>
@@ -1601,6 +1701,7 @@ function renderPiles() {
 function handleOutcomePersistence() {
   if (!state) return;
   const isOverlord = state.isOverlordFight;
+  const isRareFixer = state.isRareFixerFight;
   const loc = world.location;
   const terr = ensureTerritory(world, loc.suburb);
 
@@ -1617,6 +1718,9 @@ function handleOutcomePersistence() {
       const goldRes = recordVictory(bloodline, state.enemyConfig.goldReward || 50, vengeanceBonus);
       const worldRes = resolveOverlordVictoryInWorld(world, terr.name, state.enemyConfig, bloodline.currentHero);
       bloodline.nemesis.varekKilledPrevGen = false;
+      if (state.dossierApplied) {
+        bloodline.redactedDossierActive = false;
+      }
       saveBloodline(bloodline);
 
       lastOutcomeSummary = {
@@ -1627,6 +1731,22 @@ function handleOutcomePersistence() {
         cosmetic: worldRes.cosmeticResult.item,
         cosmeticIsNew: worldRes.cosmeticResult.isNew,
         unlockedTier: worldRes.territory.unlockedTier,
+      };
+    } else if (isRareFixer) {
+      const dossierRes = grantRedactedDossierReward(bloodline, state.enemyConfig.goldReward || 75);
+      bloodline.currentHero.wins = (bloodline.currentHero.wins || 0) + 1;
+      saveBloodline(bloodline);
+      terr.intel = Math.min(3, terr.intel + 2);
+      markCellVisited(world, loc.cellId);
+      rollArrivalEncounter(world, false);
+      saveWorld(world);
+
+      lastOutcomeSummary = {
+        type: 'fixer_win',
+        goldEarned: dossierRes.goldEarned,
+        glassesBonus: dossierRes.glassesBonus,
+        addedRareCard: dossierRes.addedRareCard,
+        intelNow: terr.intel,
       };
     } else {
       const goldRes = recordVictory(bloodline, state.enemyConfig.goldReward || 24, 0);
@@ -1650,7 +1770,7 @@ function handleOutcomePersistence() {
       recordNemesisKill(world, terr.name, state.enemyConfig, bloodline.currentHero);
       lastOutcomeSummary = { type: 'overlord_death' };
     } else {
-      // NON-LETHAL STREET AMBUSH: Retreat with +1 Scar card!
+      // NON-LETHAL STREET AMBUSH / FIXER: Retreat with +1 Scar card!
       const scarRes = recordStreetAmbushLoss(bloodline);
       markCellVisited(world, loc.cellId);
       rollArrivalEncounter(world, false);
@@ -1669,7 +1789,7 @@ function renderEndModal() {
 
   const isVictory = state.phase === 'victory';
   dom.endPlaque.classList.toggle('defeat', !isVictory);
-  dom.endCrest.textContent = isVictory ? '★' : (state.isOverlordFight ? '☠' : '🩹');
+  dom.endCrest.textContent = isVictory ? (lastOutcomeSummary?.type === 'fixer_win' ? '📁' : '★') : (state.isOverlordFight ? '☠' : '🩹');
   dom.endWardrobeBtn.classList.add('hidden');
   dom.endShareTrophyBtn.classList.add('hidden');
 
@@ -1686,6 +1806,13 @@ function renderEndModal() {
     dom.endReward.classList.remove('hidden');
     dom.rematchBtn.textContent = 'Back to Arrival';
     dom.endWardrobeBtn.classList.remove('hidden');
+  } else if (lastOutcomeSummary?.type === 'fixer_win') {
+    const s = lastOutcomeSummary;
+    dom.endTitle.textContent = 'Redacted Dossier Claimed!';
+    dom.endSubtitle.textContent = `Commissioner Sterling bolted — leaving the Syndicate's Iron Anchor file behind!`;
+    dom.endReward.textContent = `+${s.goldEarned} Gold · +2 Boss Intel (${s.intelNow}/3) · -20% Final Boss Armor & Weaknesses Revealed · Rare Card: Redacted Dossier!`;
+    dom.endReward.classList.remove('hidden');
+    dom.rematchBtn.textContent = 'Back to Arrival';
   } else if (lastOutcomeSummary?.type === 'ambush_win') {
     const s = lastOutcomeSummary;
     dom.endTitle.textContent = 'Street Cleared!';
@@ -1696,7 +1823,7 @@ function renderEndModal() {
   } else if (lastOutcomeSummary?.type === 'ambush_retreat') {
     dom.endTitle.textContent = 'Tactical Retreat!';
     dom.endSubtitle.textContent = `${state.hero.name} escaped ${state.enemy.shortName} alive—but bruised!`;
-    dom.endReward.textContent = `+1 Unplayable Street Scar added (${lastOutcomeSummary.totalScars} total). Rest at Home Sanctuary to clear.`;
+    dom.endReward.textContent = `+1 Unplayable Street Scar added (${lastOutcomeSummary.totalScars} total). Rest at Iron Anchor Gym to clear.`;
     dom.endReward.classList.remove('hidden');
     dom.rematchBtn.textContent = 'Retreat to Street';
   } else {
@@ -1734,7 +1861,6 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
   const nemesis = getActiveNemesis(world, world.location.suburb);
   const varekNemesis = Boolean(nemesis) || Boolean(bloodline.nemesis?.varekKilledPrevGen);
   const candidates = generateHeirCandidates(nextGenNumber, varekNemesis, bloodline);
-  const equippedKeys = getEquippedVisualKeys(world);
 
   dom.heirGenKicker.textContent = `GENERATION ${toRoman(nextGenNumber)} · CHOOSE YOUR HEIR`;
   dom.heirTreasuryPill.textContent = `💰 ${bloodline.gold}G Treasury`;
@@ -1769,9 +1895,9 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
       <div class="heir-card-layout">
         <div class="heir-portrait-col">
           <div class="heir-portrait-frame">
-            ${renderBrawlerSVG(heir.look, 'full', [])}
+            <img src="${getHeirPortrait(heir)}" alt="${heir.name}" class="heir-illustrated-img" draggable="false" />
           </div>
-          <span class="heir-look-tag">${describeBrawlerLook(heir.look)}</span>
+          <span class="heir-look-tag">${heir.className}</span>
         </div>
         <div class="heir-info-col">
           <div class="heir-card-top">
@@ -1803,7 +1929,6 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
 
 function openBloodlineModal() {
   const hero = bloodline.currentHero;
-  const equippedKeys = getEquippedVisualKeys(world);
   const traitHtml = hero.traits
     .map((id) => {
       const t = HEIR_TRAITS[id];
@@ -1843,9 +1968,16 @@ function openBloodlineModal() {
     : '<p class="ledger-empty">No fallen ancestors yet.</p>';
 
   dom.bloodlineContent.innerHTML = `
+    <div class="bloodline-lore-box">
+      <strong>${BLOODLINE_LORE.gymName}</strong>
+      <span>Patriarch: ${BLOODLINE_LORE.patriarch}</span>
+      <em>“${BLOODLINE_LORE.oath}”</em>
+    </div>
     <div class="ledger-section">
       <div class="ledger-hero-banner">
-        <div class="ledger-portrait-frame">${renderBrawlerSVG(hero.look, 'full', equippedKeys)}</div>
+        <div class="ledger-portrait-frame">
+          <img src="${getHeirPortrait(hero)}" alt="${hero.name}" class="heir-illustrated-img" draggable="false" />
+        </div>
         <div class="ledger-hero-meta">
           <div class="ledger-hero-head">
             <span>${hero.name}</span>
@@ -1853,6 +1985,7 @@ function openBloodlineModal() {
           </div>
           <div class="ledger-sub">Gen ${toRoman(hero.generation)} · ${hero.className} · ${hero.currentHp}/${getHeroMaxHp(hero, bloodline)} HP</div>
           <div class="ledger-look-caption">${describeBrawlerLook(hero.look)}</div>
+          ${renderWardrobeBadgesHtml(world, 3)}
         </div>
       </div>
       ${traitHtml}
@@ -2279,6 +2412,18 @@ dom.devForceEncounter.addEventListener('click', () => {
   sfx.cardSelect();
   rollArrivalEncounter(world, true);
   gpsToast = `DEV: Forced fresh Arrival Encounter (${world.activeEncounter.type})!`;
+  if (activeScreen === 'combat') {
+    clearTimers();
+    dom.endModal.classList.add('hidden');
+    state = null;
+  }
+  setScreen('arrival');
+});
+
+dom.devSpawnFixer?.addEventListener('click', () => {
+  sfx.enrageRoar();
+  rollArrivalEncounter(world, true, 'rare_fixer');
+  gpsToast = `DEV: Forced 5% Rare Syndicate Fixer (Commissioner Sterling + ${world.activeEncounter.guardCount} Guards)!`;
   if (activeScreen === 'combat') {
     clearTimers();
     dom.endModal.classList.add('hidden');

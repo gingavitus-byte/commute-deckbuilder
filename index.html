@@ -89,6 +89,7 @@
         <div class="dev-row">
           <span class="dev-label">ACT</span>
           <button id="dev-force-encounter" class="dev-chip" type="button">Force Enc.</button>
+          <button id="dev-spawn-fixer" class="dev-chip" type="button">Fixer 5%</button>
           <button id="dev-grant-intel" class="dev-chip" type="button">+3 Intel</button>
           <button id="dev-weekly-wipe" class="dev-chip" type="button">Wk Wipe</button>
           <button id="dev-heirs" class="dev-chip" type="button">Heirs</button>
@@ -149,7 +150,7 @@
         <!-- Compact Top Boss HUD (2-line wrapping Boss Name + HP + Poise) -->
         <section class="boss-hud" aria-label="Enemy Status">
           <div class="boss-hud-row">
-            <h1 id="combat-enemy-name" class="enemy-name">Varek, Overlord of Nambour</h1>
+            <h1 id="combat-enemy-name" class="enemy-name">Colonel Iron Lats, Overlord of Nambour</h1>
             <div class="boss-badges">
               <span id="enemy-enraged-badge" class="boss-mini-badge enraged-badge hidden">FINAL FLEX</span>
               <span id="enemy-weak-badge" class="boss-mini-badge debuff-badge hidden">WEAK</span>
@@ -180,6 +181,7 @@
 
         <!-- Dedicated Visual Face-Off Stage (Hero Left vs. Boss Right, >= 200px tall) -->
         <section id="enemy-frame" class="boss-battlefield combat-stage" aria-label="Hero vs Boss Face-Off Stage">
+          <img id="combat-arena-bg" class="stage-arena-bg" src="./assets/arenas/midnight-mall-carpark.jpg" alt="" aria-hidden="true" draggable="false" />
           <div class="stage-sunset-bg" aria-hidden="true"></div>
           <div class="stage-floor-line" aria-hidden="true"></div>
           <div class="bronze-rivets stage-rivets" aria-hidden="true">
@@ -249,11 +251,17 @@
             <div class="stage-boss-art-frame">
               <img
                 id="enemy-portrait-img"
-                src="./assets/varek.jpg"
+                src="./assets/enemies/tier3/colonel-iron-lats.jpg"
                 alt="Enemy Portrait"
                 class="enemy-portrait"
                 draggable="false"
               />
+              <div id="enemy-soft-missing-card" class="enemy-soft-missing hidden" aria-label="Classified Syndicate Target">
+                <span class="soft-missing-stamp">CLASSIFIED</span>
+                <span class="soft-missing-icon" aria-hidden="true">🕶️📁</span>
+                <span id="enemy-soft-missing-name" class="soft-missing-name">Commissioner Sterling</span>
+                <span class="soft-missing-sub">Portrait Pending Upload</span>
+              </div>
               <div id="enemy-hit-flash" class="enemy-hit-flash" aria-hidden="true"></div>
               <div id="poise-burst" class="poise-burst" aria-hidden="true"></div>
               <div id="comic-callout" class="comic-callout hidden" aria-hidden="true">HUH?!</div>
@@ -404,7 +412,8 @@
       <div class="heir-screen">
         <div class="heir-header">
           <span id="heir-gen-kicker" class="heir-kicker">GENERATION II · CHOOSE YOUR HEIR</span>
-          <h2 id="heir-modal-title" class="heir-title">The McBrawl Bloodline</h2>
+          <h2 id="heir-modal-title" class="heir-title">The Jónsson Bloodline</h2>
+          <p class="heir-oath-banner">“My name is Jónsson. You took the Iron Anchor. You murdered our father. Prepare to be broken.”</p>
           <div class="heir-meta-row">
             <span id="heir-treasury-pill" class="heir-meta-pill">💰 0G Treasury</span>
             <span id="heir-nemesis-pill" class="heir-meta-pill nemesis-pill hidden">⚔ Overlord slew last Gen!</span>

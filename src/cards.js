@@ -50,6 +50,7 @@ export const CARD_DEFINITIONS = {
     block: 0,
     poiseBreak: 2,
     exhaust: true,
+    artImage: './assets/cards/folding-chair.jpg',
     icon: `<svg viewBox="0 0 64 44" fill="none">
       <polygon points="46,4 60,9 51,19 61,27 46,32 50,21 41,17" fill="#3ec5e8" stroke="#130b1e" stroke-width="2" stroke-linejoin="round"/>
       <path d="M16 7L29 40M36 8L20 40M41 24L47 40" stroke="#d8e6f2" stroke-width="4.2" stroke-linecap="round"/>
@@ -108,6 +109,7 @@ export const CARD_DEFINITIONS = {
     counterPoise: 1,
     poiseBreak: 0,
     exhaust: false,
+    artImage: './assets/cards/bob-and-weave.jpg',
     icon: `<svg viewBox="0 0 64 44" fill="none">
       <path d="M10 14C16 34 32 36 47 16" stroke="#3ec5e8" stroke-width="6" stroke-linecap="round"/>
       <path d="M10 14C16 34 32 36 47 16" stroke="#b6f3ff" stroke-width="2.4" stroke-linecap="round"/>
@@ -136,6 +138,7 @@ export const CARD_DEFINITIONS = {
     poiseBreak: 2,
     poiseBreakAttacking: 3,
     exhaust: true,
+    artImage: './assets/cards/trolley-charge.jpg',
     icon: `<svg viewBox="0 0 64 44" fill="none">
       <path d="M5 14H15M3 21H14M6 28H16" stroke="#3ec5e8" stroke-width="3" stroke-linecap="round"/>
       <path d="M14 9H21L26 29H49L55 13H22" fill="#c7d9ea" fill-opacity="0.32" stroke="#130b1e" stroke-width="3" stroke-linejoin="round"/>
@@ -156,12 +159,12 @@ export const CARD_DEFINITIONS = {
 
   catch_your_breath: {
     id: 'catch_your_breath',
-    name: 'Catch Your Breath',
+    name: 'Pre-Workout Surge',
     cost: 0,
     type: 'skill',
     signature: false,
     gearSlot: 'Grit',
-    gearName: '80s Sweatband',
+    gearName: 'Iron Anchor Scoop',
     numeral: 'VI',
     damage: 0,
     block: 0,
@@ -169,6 +172,7 @@ export const CARD_DEFINITIONS = {
     drawCards: 1,
     gainEnergy: 1,
     exhaust: true,
+    artImage: './assets/cards/pre-workout.jpg',
     icon: `<svg viewBox="0 0 64 44" fill="none">
       <polygon points="34,3 23,20 31,20 28,36 42,16 33,16" fill="#3ec5e8" stroke="#130b1e" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M12 20C20 14 44 14 52 20V28C44 23 20 23 12 28V20Z" fill="#ffffff" stroke="#130b1e" stroke-width="2.5" stroke-linejoin="round"/>
@@ -252,6 +256,7 @@ export const CARD_DEFINITIONS = {
     cancelsIntent: true,
     drawCards: 1,
     exhaust: true,
+    artImage: './assets/cards/whats-that-behind-you.jpg',
     icon: `<svg viewBox="0 0 64 44" fill="none">
       <path d="M10 29H29L43 17L32 17L26 22H10V29Z" fill="#f4be96" stroke="#130b1e" stroke-width="2.5" stroke-linejoin="round"/>
       <path d="M41 8C46 8 49 11 49 14.5C49 18 44.5 18.5 44.5 22" stroke="#ffd93b" stroke-width="4.2" stroke-linecap="round"/>
@@ -279,6 +284,7 @@ export const CARD_DEFINITIONS = {
     poiseBreak: 1,
     stripsAllBlock: true,
     exhaust: false,
+    artImage: './assets/cards/slap-of-disrespect.jpg',
     icon: `<svg viewBox="0 0 64 44" fill="none">
       <polygon points="44,6 59,10 49,21 60,31 44,35 48,24 39,21" fill="#ff3ea5" stroke="#130b1e" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M16 37V19C16 17 19.5 17 19.5 19V25V12C19.5 10 23.5 10 23.5 12V24V9C23.5 7 27.5 7 27.5 9V24V13C27.5 11 31.5 11 31.5 13V26L36 21C38 19 41 21.5 39 24.5L31 37H16Z" fill="#f4be96" stroke="#130b1e" stroke-width="2.5" stroke-linejoin="round"/>
@@ -317,6 +323,36 @@ export const CARD_DEFINITIONS = {
     describe(ctx) {
       const chalkBit = ctx.chalkPoiseReady ? ' +<strong class="val-boost">1</strong> Poise!' : '';
       return `Deal ${renderDmg(this.damage, ctx)} dmg. Apply <strong class="val-sig">Blind</strong> (-50% next atk).${chalkBit}`;
+    },
+  },
+
+  // Rare Tactical Card dropped by Commissioner Julian "The Fixer" Sterling
+  redacted_dossier_card: {
+    id: 'redacted_dossier_card',
+    name: 'Redacted Dossier',
+    cost: 0,
+    type: 'skill',
+    signature: true,
+    gearSlot: 'Rare Intel',
+    gearName: 'Sterling’s Blackmail',
+    numeral: '★',
+    damage: 0,
+    block: 0,
+    poiseBreak: 2,
+    stripsAllBlock: true,
+    appliesWeak: true,
+    appliesBlind: true,
+    drawCards: 1,
+    exhaust: true,
+    icon: `<svg viewBox="0 0 64 44" fill="none">
+      <rect x="13" y="6" width="38" height="32" rx="4" fill="#e6cc93" stroke="#130b1e" stroke-width="2.6"/>
+      <rect x="19" y="13" width="24" height="4.5" fill="#130b1e"/>
+      <rect x="19" y="21" width="18" height="4.5" fill="#130b1e"/>
+      <rect x="26" y="26" width="22" height="8" rx="1.5" transform="rotate(-8 26 26)" fill="#c93636" stroke="#130b1e" stroke-width="1.8"/>
+    </svg>`,
+    describe(ctx = {}) {
+      const poise = this.poiseBreak + (ctx.chalkPoiseReady ? 1 : 0);
+      return `Strip <strong class="val-block">ALL</strong> Blk, <strong class="val-sig">Weak+Blind</strong>, <strong class="val-poise">${poise}</strong> Poise, Draw 1. <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 
@@ -416,6 +452,7 @@ export const CARD_DEFINITIONS = {
     block: 0,
     poiseBreak: 0,
     exhaust: false,
+    artImage: './assets/cards/pre-workout.jpg',
     icon: `<svg viewBox="0 0 64 44" fill="none">
       <polygon points="36,4 19,24 31,24 27,40 46,18 34,18" fill="#b8f72c" stroke="#130b1e" stroke-width="2.6" stroke-linejoin="round"/>
       <path d="M9 14L15 18L9 22L15 26M55 16L49 20L55 24L49 28" stroke="#ff3ea5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>

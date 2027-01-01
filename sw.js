@@ -1,6 +1,6 @@
 // Flex of the Bloodline — Offline-First Service Worker (Cache-First for Local App Shell & Assets)
 
-const CACHE_NAME = 'flex-bloodline-v6';
+const CACHE_NAME = 'flex-bloodline-v8';
 
 const CORE_ASSETS = [
   './',
@@ -18,13 +18,52 @@ const CORE_ASSETS = [
   './src/enemies.js',
   './src/portrait.js',
   './src/world.js',
-  './assets/varek.jpg',
-  './assets/overlord_sultan.jpg',
-  './assets/overlord_chrome.jpg',
-  './assets/overlord_skull.jpg',
-  './assets/goblins.jpg',
-  './assets/bram.jpg',
-  './assets/snively.jpg',
+  // Banners
+  './assets/banners/iron-anchor-gym-header.jpg',
+  // Tiered Arenas
+  './assets/arenas/corner-store.jpg',
+  './assets/arenas/graffiti-alley.jpg',
+  './assets/arenas/kumite-floor.jpg',
+  './assets/arenas/midnight-mall-carpark.jpg',
+  // Playable Heirs
+  './assets/heirs/aerobics-crusher.jpg',
+  './assets/heirs/farmhand.jpg',
+  './assets/heirs/gym-rat.jpg',
+  './assets/heirs/pub-bouncer.jpg',
+  './assets/heirs/street-scrapper.jpg',
+  // Tier 1 Street Mobs
+  './assets/enemies/tier1/crowbar-heavy.jpg',
+  './assets/enemies/tier1/grease-monkey.jpg',
+  './assets/enemies/tier1/punk-chain-swinger.jpg',
+  './assets/enemies/tier1/skate-punk.jpg',
+  './assets/enemies/tier1/switchblade-mugger.jpg',
+  './assets/enemies/tier1/varsity-slugger.jpg',
+  // Tier 2 Lieutenants
+  './assets/enemies/tier2/boris-romanov.jpg',
+  './assets/enemies/tier2/mad-dog-murdock.jpg',
+  './assets/enemies/tier2/roxy-valdez.jpg',
+  './assets/enemies/tier2/steel-jaw-vance.jpg',
+  './assets/enemies/tier2/viper-lee.jpg',
+  // Tier 3 Overlords
+  './assets/enemies/tier3/baron-von-fume.jpg',
+  './assets/enemies/tier3/big-daddy-suede.jpg',
+  './assets/enemies/tier3/brutus-velvet-sultan.jpg',
+  './assets/enemies/tier3/colonel-iron-lats.jpg',
+  './assets/enemies/tier3/kazuma-chrome-flexer.jpg',
+  // Merchants
+  './assets/merchants/barbs-pawn.jpg',
+  './assets/merchants/big-kev.jpg',
+  './assets/merchants/old-man-iron.jpg',
+  './assets/merchants/shady-sal.jpg',
+  './assets/merchants/synth-wave-stevie.jpg',
+  // Key Card Artworks
+  './assets/cards/bob-and-weave.jpg',
+  './assets/cards/folding-chair.jpg',
+  './assets/cards/pre-workout.jpg',
+  './assets/cards/slap-of-disrespect.jpg',
+  './assets/cards/trolley-charge.jpg',
+  './assets/cards/whats-that-behind-you.jpg',
+  // PWA App Icons
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

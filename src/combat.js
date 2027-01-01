@@ -66,6 +66,9 @@ export function createCombatState(bloodline, enemyConfig = null) {
   if (Array.isArray(hero.scrollCards)) {
     hero.scrollCards.forEach((id) => extraCards.push(id));
   }
+  if (Array.isArray(hero.rareCards)) {
+    hero.rareCards.forEach((id) => extraCards.push(id));
+  }
 
   const deck = shuffle(createStarterDeck(extraCards));
 
@@ -105,7 +108,10 @@ export function createCombatState(bloodline, enemyConfig = null) {
     phase: 'player', // 'player' | 'enemy' | 'victory' | 'defeat'
     hero,
     enemyConfig: cfg,
+    arena: cfg.arena || './assets/arenas/midnight-mall-carpark.jpg',
     isOverlordFight: Boolean(cfg.isOverlord),
+    isRareFixerFight: Boolean(cfg.isRareFixer),
+    dossierApplied: Boolean(cfg.dossierApplied),
     gymHeavyBag: bloodline.gymUpgrades?.heavyBag || 0,
     gymWristTape: bloodline.gymUpgrades?.wristTape || 0,
     tonicActive: Boolean(hero.tonicActive),
@@ -116,7 +122,7 @@ export function createCombatState(bloodline, enemyConfig = null) {
     jabBonus: hero.cardUpgrades?.jabBonus || 0,
     coneBonus: hero.cardUpgrades?.coneBonus || 0,
     soreLoserActive,
-    intentRevealed: !hasTrait(hero, 'forgot_glasses'),
+    intentRevealed: Boolean(cfg.dossierApplied) || !hasTrait(hero, 'forgot_glasses'),
     turn1StolenGold: hasTrait(hero, 'kleptomaniac') ? 15 : 0,
     player: {
       hp: startHp,
@@ -525,6 +531,8 @@ export function playCard(state, uid) {
       events.push({ type: 'comic_callout', text: 'MY EYES!' });
     } else if (def.id === 'throat_jab') {
       events.push({ type: 'comic_callout', text: cancelledBuff ? 'GACK!!' : 'COUGH!' });
+    } else if (def.id === 'redacted_dossier_card') {
+      events.push({ type: 'comic_callout', text: 'HOW DID YOU GET THAT?!' });
     }
   }
 
@@ -590,10 +598,14 @@ export function playCard(state, uid) {
   } else if (def.id === 'crow_peck' || def.id === 'pocket_sand_scroll') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
     state.statusMessage = `"MY EYES!" ${def.name} dealt ${dmgEvt.finalDamage} dmg & applied Blind (-50% next atk)!`;
+  } else if (def.id === 'redacted_dossier_card') {
+    state.statusMessage = strippedBlock > 0
+      ? `DOSSIER LEAKED! Stripped ${strippedBlock} Block, applied Weak + Blind, broke ${poiseAmount} Poise & drew 1!`
+      : `DOSSIER LEAKED! Applied Weak + Blind, broke ${poiseAmount} Poise & drew 1 card!`;
   } else if (def.id === 'bob_and_weave') {
     state.statusMessage = `Bob & Weave (+${def.block} Block)${hasTrait(state.hero, 'bad_knees') ? ' · *CRACK* (-1 HP)' : ''}! Counter-punch ready.`;
   } else if (def.id === 'catch_your_breath') {
-    state.statusMessage = 'Caught your breath! Drew 1 card & gained +1 Energy (Exhausted).';
+    state.statusMessage = 'Pre-Workout Surge! Drew 1 card & gained +1 Energy (Exhausted).';
   } else if (def.id === 'folding_chair') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
     state.statusMessage = `CLANG! Folded a steel chair over ${foe} for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise!${kebabSuffix}`;
@@ -847,7 +859,7 @@ export function startNextPlayerTurn(state) {
   }
 
   state.player.energy = Math.max(0, state.player.maxEnergy + bonusEnergy);
-  state.intentRevealed = !hasTrait(state.hero, 'forgot_glasses');
+  state.intentRevealed = Boolean(state.dossierApplied) || !hasTrait(state.hero, 'forgot_glasses');
 
   const drawn = drawCards(state, HAND_DRAW_COUNT);
   state.phase = 'player';

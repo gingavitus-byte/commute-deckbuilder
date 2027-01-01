@@ -1,7 +1,14 @@
 // Phase 3 World Engine: Arrival-First GPS, ~150m Cell Cooldowns, Weekly Escalation,
 // Nemesis Memory, Home Sanctuary, and Regional Trophy Cosmetics (Provenance Wardrobe)
 
-import { buildOverlordConfig, getOverlordIdentity, pickStreetMisfit } from './enemies.js';
+import {
+  ARENA_BACKDROPS,
+  buildOverlordConfig,
+  getArenaForTier,
+  getOverlordIdentity,
+  pickMerchant,
+  pickStreetMisfit,
+} from './enemies.js';
 
 const WORLD_STORAGE_KEY = 'commute_deckbuilder_world_v3';
 export const CELL_COOLDOWN_MS = 4 * 60 * 60 * 1000; // 4 hours per ~150m cell
@@ -422,11 +429,20 @@ export function markCellVisited(world, cellId) {
   saveWorld(world);
 }
 
-export function rollArrivalEncounter(world, forceFresh = false) {
+export function getEquippedCosmeticItems(world) {
+  if (!world || !world.equippedSlots || !Array.isArray(world.wardrobe)) return [];
+  const ids = Object.values(world.equippedSlots).filter(Boolean);
+  return ids
+    .map((id) => world.wardrobe.find((item) => item.id === id))
+    .filter(Boolean);
+}
+
+export function rollArrivalEncounter(world, forceFresh = false, forceType = null) {
   const loc = world.location;
   const cellId = loc.cellId;
+  const terr = ensureTerritory(world, loc.suburb);
 
-  if (world.homeCellId && world.homeCellId === cellId && !forceFresh) {
+  if (world.homeCellId && world.homeCellId === cellId && !forceFresh && !forceType) {
     world.activeEncounter = {
       type: 'sanctuary',
       cellId,
@@ -436,7 +452,7 @@ export function rollArrivalEncounter(world, forceFresh = false) {
     return world.activeEncounter;
   }
 
-  const remainingMs = forceFresh ? 0 : getCellCooldownRemainingMs(world, cellId);
+  const remainingMs = forceFresh || forceType ? 0 : getCellCooldownRemainingMs(world, cellId);
   if (remainingMs > 0) {
     world.activeEncounter = {
       type: 'cooldown',
@@ -448,11 +464,26 @@ export function rollArrivalEncounter(world, forceFresh = false) {
     return world.activeEncounter;
   }
 
-  // Exact Phase 3 weights: 55% Street Ambush, 25% Traveling Merchant, 20% Roadside Shrine / Gym Stash
+  // Arrival Encounter Weights:
+  // 5% Rare Spawn (Commissioner Julian "The Fixer" Sterling + 1d3 Guards)
+  // 52% Street Ambush (Tier 1 Mobs / Tier 2 Lieutenants in T2+ suburbs)
+  // 23% Traveling Merchant (5 illustrated merchants on Corner Store backdrop)
+  // 20% Roadside Gym Stash / Shrine
   const roll = Math.random();
   let encounter;
-  if (roll < 0.55) {
-    const misfit = pickStreetMisfit();
+  if (forceType === 'rare_fixer' || (!forceType && roll < 0.05)) {
+    const guardCount = 1 + Math.floor(Math.random() * 3); // 1d3 Syndicate Guards
+    encounter = {
+      type: 'rare_fixer',
+      cellId,
+      enemyId: 'commissioner_sterling',
+      guardCount,
+      arena: ARENA_BACKDROPS.rare,
+      resolved: false,
+    };
+  } else if (forceType === 'ambush' || (!forceType && roll < 0.57)) {
+    const seed = `${cellId}:${Date.now()}:${Math.random()}`;
+    const misfit = pickStreetMisfit(seed, terr.unlockedTier || 1);
     encounter = {
       type: 'ambush',
       cellId,
@@ -460,12 +491,18 @@ export function rollArrivalEncounter(world, forceFresh = false) {
       enemyName: misfit.name,
       enemySubtitle: misfit.subtitle,
       enemyPortrait: misfit.portrait,
+      enemyTier: misfit.enemyTier || 1,
+      arena: getArenaForTier(misfit.enemyTier || 1, seed),
       resolved: false,
     };
-  } else if (roll < 0.80) {
+  } else if (forceType === 'merchant' || (!forceType && roll < 0.80)) {
+    const seed = `${cellId}:${Date.now()}:${Math.random()}`;
+    const merchant = pickMerchant(seed);
     encounter = {
       type: 'merchant',
       cellId,
+      merchantId: merchant.id,
+      arena: ARENA_BACKDROPS.merchant,
       boughtHeal: false,
       boughtTonic: false,
       boughtScroll: false,
@@ -506,11 +543,11 @@ export function spoofWorldLocation(world, presetKey) {
   return world;
 }
 
-export function getActiveOverlordPreview(world) {
+export function getActiveOverlordPreview(world, dossierActive = false) {
   const terr = ensureTerritory(world, world.location.suburb);
   const nem = getActiveNemesis(world, terr.name);
   const weekKey = getCurrentWeekKey(world);
-  return buildOverlordConfig(terr.name, weekKey, terr.selectedTier || 1, nem);
+  return buildOverlordConfig(terr.name, weekKey, terr.selectedTier || 1, nem, dossierActive);
 }
 
 export function getSuburbOverlordSummary(world, suburbName) {

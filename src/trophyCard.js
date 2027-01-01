@@ -1,8 +1,8 @@
 // Phase 4: High-Res (1080x1350) Retro 1980s Saturday Morning Cartoon "Heir Trophy Card"
 // Renders directly onto an offscreen HTML5 Canvas with Web Share API + PNG download fallback.
 
-import { HEIR_TRAITS } from './bloodline.js';
-import { describeBrawlerLook, renderBrawlerSVG } from './portrait.js';
+import { getHeirPortrait, HEIR_TRAITS } from './bloodline.js';
+import { describeBrawlerLook } from './portrait.js';
 
 const CARD_W = 1080;
 const CARD_H = 1350;
@@ -90,19 +90,32 @@ function wrapTextLines(ctx, text, maxWidth, maxLines = 2) {
   return lines;
 }
 
-function loadSvgAsImage(svgMarkup) {
+function loadImageUrl(src) {
   return new Promise((resolve) => {
-    // Ensure high-res intrinsic pixel size without duplicating xmlns so canvas rasterization is razor sharp
-    const cleanSvg = svgMarkup.replace(
-      '<svg ',
-      '<svg width="500" height="600" '
-    );
-    const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cleanSvg)}`;
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = dataUrl;
+    img.src = src;
   });
+}
+
+function drawImageCover(ctx, img, x, y, w, h, focusY = 0.2) {
+  const imgRatio = img.naturalWidth / img.naturalHeight;
+  const boxRatio = w / h;
+  let sx = 0;
+  let sy = 0;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+
+  if (imgRatio > boxRatio) {
+    sw = img.naturalHeight * boxRatio;
+    sx = (img.naturalWidth - sw) / 2;
+  } else {
+    sh = img.naturalWidth / boxRatio;
+    sy = (img.naturalHeight - sh) * focusY;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
 function getTopProvenanceStamp(world) {
@@ -142,9 +155,9 @@ export async function renderHeirTrophyCard({
   const ctx = canvas.getContext('2d');
 
   const isFallen = status === 'fallen';
-  const equippedKeys = world
+  const equippedItems = world
     ? Object.values(world.equippedSlots || {})
-      .map((id) => (world.wardrobe || []).find((w) => w.id === id)?.visualKey)
+      .map((id) => (world.wardrobe || []).find((w) => w.id === id))
       .filter(Boolean)
     : [];
 
@@ -265,7 +278,7 @@ export async function renderHeirTrophyCard({
   ctx.fillStyle = '#130b1e';
   ctx.fillText(`GEN ${hero.generation || 1}`, genBoxX + genBoxW / 2, 126);
 
-  // 4. Centerpiece Portrait Window (Heir SVG + Equipped Regional Trophy Cosmetics)
+  // 4. Centerpiece Portrait Window (Clean Illustrated 80s Heir Portrait + Compact Wardrobe Badges)
   const portX = 110;
   const portY = 206;
   const portW = CARD_W - 220;
@@ -280,30 +293,46 @@ export async function renderHeirTrophyCard({
   ctx.fillStyle = portBg;
   ctx.fill();
 
-  // Arcane cyan / crimson energy ring behind brawler
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(CARD_W / 2, portY + portH * 0.48, 215, 0, Math.PI * 2);
-  ctx.fillStyle = isFallen ? 'rgba(201, 54, 54, 0.2)' : 'rgba(62, 197, 232, 0.16)';
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = isFallen ? 'rgba(239, 87, 87, 0.45)' : 'rgba(62, 197, 232, 0.45)';
-  ctx.stroke();
-  ctx.restore();
-
-  // Render crisp full-body cartoon SVG with equipped Regional Trophy Cosmetics directly over sunset backdrop!
-  const svgMarkup = renderBrawlerSVG(hero.look, 'full', equippedKeys, { transparentBg: true });
-  const portraitImg = await loadSvgAsImage(svgMarkup);
+  // Render crisp illustrated Heir portrait cleanly inside rounded clip (NO SVG head overlays!)
+  const portraitImg = await loadImageUrl(getHeirPortrait(hero));
   if (portraitImg) {
-    const drawH = portH - 28;
-    const drawW = Math.round(drawH * (120 / 145));
-    ctx.drawImage(
-      portraitImg,
-      Math.round((CARD_W - drawW) / 2),
-      portY + 14,
-      drawW,
-      drawH
-    );
+    ctx.save();
+    drawRoundedRect(ctx, portX, portY, portW, portH, 26);
+    ctx.clip();
+    drawImageCover(ctx, portraitImg, portX, portY, portW, portH, 0.16);
+    // Subtle bottom vignette for badge & ribbon legibility
+    const scrim = ctx.createLinearGradient(0, portY + portH * 0.62, 0, portY + portH);
+    scrim.addColorStop(0, 'rgba(19, 11, 30, 0)');
+    scrim.addColorStop(1, 'rgba(19, 11, 30, 0.72)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(portX, portY + portH * 0.62, portW, portH * 0.38);
+    ctx.restore();
+  }
+
+  // Compact Wardrobe Trophy Badges along top-left of portrait window
+  if (equippedItems.length > 0) {
+    ctx.save();
+    ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    let bx = portX + 20;
+    const by = portY + 20;
+    equippedItems.slice(0, 3).forEach((item) => {
+      const label = `🏅 ${item.name}`;
+      const textW = Math.min(260, ctx.measureText(label).width);
+      const pillW = textW + 28;
+      if (bx + pillW > portX + portW - 18) return;
+      drawRoundedRect(ctx, bx, by, pillW, 38, 19);
+      ctx.fillStyle = 'rgba(20, 11, 34, 0.86)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#f8d474';
+      ctx.stroke();
+      ctx.fillStyle = '#fff3c4';
+      ctx.fillText(label, bx + 14, by + 20);
+      bx += pillW + 10;
+    });
+    ctx.restore();
   }
 
   // Portrait bronze border + dark outline
@@ -377,12 +406,12 @@ export async function renderHeirTrophyCard({
   ctx.textBaseline = 'alphabetic';
   ctx.font = '900 48px Cinzel, Georgia, serif';
   ctx.fillStyle = '#1c1324';
-  ctx.fillText(String(hero.name || 'McBrawl Heir').toUpperCase(), CARD_W / 2, plateY + 62);
+  ctx.fillText(String(hero.name || 'Jónsson Heir').toUpperCase(), CARD_W / 2, plateY + 62);
 
   ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
   ctx.fillStyle = '#6c4923';
-  const lookSummary = hero.look ? describeBrawlerLook(hero.look) : '80s Street Brawler';
-  ctx.fillText(`${hero.className || 'Alley Pugilist'} · ${lookSummary}`, CARD_W / 2, plateY + 96);
+  const lookSummary = hero.look ? describeBrawlerLook(hero.look) : 'Iron Anchor Gym Brawler';
+  ctx.fillText(`${hero.className || 'Gym Rat'} · ${lookSummary}`, CARD_W / 2, plateY + 96);
 
   // Nemesis killer subtitle if Fallen
   let cursorY = plateY + 124;
