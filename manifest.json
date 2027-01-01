@@ -1,0 +1,25 @@
+{
+  "name": "Flex of the Bloodline",
+  "short_name": "Flex Bloodline",
+  "description": "An 80s Venice Beach bodybuilding deckbuilder where real-world arrivals trigger tactical street brawls against fantasy overlords—using only your fists, dirty moves, and whatever isn't bolted down.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#241938",
+  "theme_color": "#241938",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

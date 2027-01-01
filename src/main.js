@@ -39,7 +39,13 @@ import {
   startNextPlayerTurn,
 } from './combat.js';
 import { getTierMeta, STREET_MISFITS } from './enemies.js';
+import { haptics } from './haptics.js';
 import { describeBrawlerLook, renderBrawlerSVG } from './portrait.js';
+import {
+  downloadTrophyCardPng,
+  renderHeirTrophyCard,
+  shareOrDownloadTrophyCard,
+} from './trophyCard.js';
 import {
   detectRealLocation,
   ensureTerritory,
@@ -115,6 +121,9 @@ const dom = {
   devWin: document.getElementById('dev-win'),
   devLose: document.getElementById('dev-lose'),
 
+  hapticsBtn: document.getElementById('haptics-btn'),
+  iconHapticsOn: document.getElementById('icon-haptics-on'),
+  iconHapticsOff: document.getElementById('icon-haptics-off'),
   muteBtn: document.getElementById('mute-btn'),
   iconSoundOn: document.getElementById('icon-sound-on'),
   iconSoundOff: document.getElementById('icon-sound-off'),
@@ -213,6 +222,7 @@ const dom = {
   statBreaks: document.getElementById('stat-breaks'),
   statBlocked: document.getElementById('stat-blocked'),
   rematchBtn: document.getElementById('rematch-btn'),
+  endShareTrophyBtn: document.getElementById('end-share-trophy-btn'),
   endWardrobeBtn: document.getElementById('end-wardrobe-btn'),
 
   heirModal: document.getElementById('heir-modal'),
@@ -230,6 +240,14 @@ const dom = {
   pileModalNote: document.getElementById('pile-modal-note'),
   pileModalList: document.getElementById('pile-modal-list'),
   pileModalClose: document.getElementById('pile-modal-close'),
+
+  trophyModal: document.getElementById('trophy-modal'),
+  trophyModalTitle: document.getElementById('trophy-modal-title'),
+  trophyModalClose: document.getElementById('trophy-modal-close'),
+  trophyCardPreview: document.getElementById('trophy-card-preview'),
+  trophyShareNote: document.getElementById('trophy-share-note'),
+  trophyShareBtn: document.getElementById('trophy-share-btn'),
+  trophyDownloadBtn: document.getElementById('trophy-download-btn'),
 };
 
 let bloodline = loadBloodline();
@@ -244,6 +262,7 @@ let lastOutcomeHandled = null;
 let lastOutcomeSummary = null;
 let gpsToast = '';
 let ritualTooltipOpen = false;
+let currentTrophyBundle = null;
 
 function schedule(fn, ms) {
   const id = window.setTimeout(fn, ms);
@@ -309,6 +328,7 @@ function showHeroCallout(text) {
 
 function triggerPoiseBreakJuice() {
   sfx.poiseBreak();
+  haptics.poiseBreak();
   retriggerClass(dom.battleShell, 'shake-heavy');
   retriggerClass(dom.enemyHitFlash, 'flash-break');
   retriggerClass(dom.poiseBurst, 'active');
@@ -336,6 +356,43 @@ function syncMuteUI() {
   dom.muteBtn.setAttribute('aria-pressed', String(sfx.muted));
   dom.iconSoundOn.classList.toggle('hidden', sfx.muted);
   dom.iconSoundOff.classList.toggle('hidden', !sfx.muted);
+  dom.muteBtn.classList.toggle('is-off', sfx.muted);
+}
+
+function syncHapticsUI() {
+  dom.hapticsBtn.setAttribute('aria-pressed', String(haptics.enabled));
+  dom.iconHapticsOn.classList.toggle('hidden', !haptics.enabled);
+  dom.iconHapticsOff.classList.toggle('hidden', haptics.enabled);
+  dom.hapticsBtn.classList.toggle('is-off', !haptics.enabled);
+}
+
+async function openTrophyCardModal(status = 'active', slainBy = null) {
+  const hero = bloodline.currentHero;
+  if (!hero) return;
+  haptics.tap();
+  sfx.cardSelect();
+
+  dom.trophyModalTitle.textContent = status === 'fallen' ? 'Fallen Heir Trophy Card' : 'Heir Trophy Card';
+  dom.trophyShareNote.textContent = 'Rendering 1080×1350 Collector Edition card…';
+  dom.trophyShareBtn.disabled = true;
+  dom.trophyDownloadBtn.disabled = true;
+  dom.trophyModal.classList.remove('hidden');
+
+  try {
+    const rendered = await renderHeirTrophyCard({
+      hero,
+      world,
+      status,
+      slainBy,
+    });
+    currentTrophyBundle = { ...rendered, hero, status };
+    dom.trophyCardPreview.src = rendered.dataUrl;
+    dom.trophyShareNote.textContent = `${rendered.width}×${rendered.height} PNG ready · Tap Share or Save!`;
+    dom.trophyShareBtn.disabled = false;
+    dom.trophyDownloadBtn.disabled = false;
+  } catch {
+    dom.trophyShareNote.textContent = 'Could not render Trophy Card preview.';
+  }
 }
 
 function renderTopBloodline() {
@@ -894,15 +951,21 @@ function renderWardrobeScreen() {
         <span class="wardrobe-hero-sub">Gen ${toRoman(hero.generation)} · ${hero.className}</span>
         <span class="wardrobe-hero-look">${describeBrawlerLook(hero.look)}</span>
         <span class="wardrobe-equipped-count">Wearing ${equippedKeys.length} Trophy Cosmetic${equippedKeys.length === 1 ? '' : 's'}</span>
+        <button id="wardrobe-share-trophy-btn" class="wardrobe-share-btn" type="button">🏆 Share Trophy Card</button>
       </div>
     </div>
 
     <div class="cosmetic-list">${wardrobeListHtml}</div>
   `;
 
+  document.getElementById('wardrobe-share-trophy-btn')?.addEventListener('click', () => {
+    openTrophyCardModal('active');
+  });
+
   dom.wardrobeContent.querySelectorAll('[data-equip-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       toggleCosmeticEquip(world, btn.dataset.equipId);
+      haptics.tap();
       sfx.cardSelect();
       renderTopBloodline();
       renderWardrobeScreen();
@@ -1446,6 +1509,7 @@ function renderEndModal() {
   dom.endPlaque.classList.toggle('defeat', !isVictory);
   dom.endCrest.textContent = isVictory ? '★' : (state.isOverlordFight ? '☠' : '🩹');
   dom.endWardrobeBtn.classList.add('hidden');
+  dom.endShareTrophyBtn.classList.add('hidden');
 
   if (lastOutcomeSummary?.type === 'overlord_win') {
     const s = lastOutcomeSummary;
@@ -1479,6 +1543,7 @@ function renderEndModal() {
     dom.endReward.textContent = `Treasury Kept: ${bloodline.gold}G · Boss earned "Kingslayer" Nemesis title!`;
     dom.endReward.classList.remove('hidden');
     dom.rematchBtn.textContent = 'Choose Next Heir';
+    dom.endShareTrophyBtn.classList.remove('hidden');
   }
 
   dom.statTurns.textContent = String(state.turn);
@@ -1680,21 +1745,27 @@ function handleCardEvents(events) {
       case 'enemy_damaged':
         if (evt.sfxKind === 'chair') {
           sfx.chairClang();
+          haptics.heavyProp();
           retriggerClass(dom.battleShell, 'shake-heavy');
         } else if (evt.sfxKind === 'trolley') {
           sfx.trolleyCrash();
+          haptics.heavyProp();
           retriggerClass(dom.battleShell, 'shake-heavy');
         } else if (evt.sfxKind === 'slap') {
           sfx.slapDisrespect();
+          haptics.slapDisrespect();
           retriggerClass(dom.battleShell, 'shake-light');
         } else if (evt.sfxKind === 'low_blow') {
           sfx.lowBlow();
+          haptics.cardPlay();
           retriggerClass(dom.battleShell, 'shake-heavy');
         } else if (evt.sfxKind === 'dirty_jab') {
           sfx.dirtyJab();
+          haptics.cardPlay();
           retriggerClass(dom.battleShell, 'shake-light');
         } else {
           sfx.punchHit(true);
+          haptics.cardPlay();
           retriggerClass(dom.battleShell, 'shake-light');
         }
         retriggerClass(dom.enemyHitFlash, 'flash-hit');
@@ -1778,6 +1849,7 @@ function onCardTap(uid) {
 
   if (state.selectedUid === uid) {
     if (canPlayCard(state, card)) {
+      haptics.cardPlay();
       executePlayCard(uid);
     } else {
       state.selectedUid = null;
@@ -1786,6 +1858,7 @@ function onCardTap(uid) {
     }
   } else {
     state.selectedUid = uid;
+    haptics.tap();
     sfx.cardSelect();
     renderConduit();
     renderHand();
@@ -1840,6 +1913,7 @@ function onEndTurn() {
           retriggerClass(dom.battleShell, evt.hpLost > 0 ? 'shake-heavy' : 'shake-light');
           sfx.enemyHit(evt.blocked > 0);
           if (evt.hpLost > 0) {
+            haptics.unblockedHit();
             spawnFloat(dom.playerFloats, `-${evt.hpLost}`, 'player-dmg', -18);
           }
           if (evt.blocked > 0) {
@@ -1977,7 +2051,9 @@ dom.gpsRefreshBtn.addEventListener('click', async () => {
   renderArrivalScreen();
   const res = await detectRealLocation(world);
   gpsToast = res.ok
-    ? `Arrived at ${res.location.street}, ${res.location.suburb}!`
+    ? (res.offlineFallback
+      ? `Offline GPS: ${res.location.street}, ${res.location.suburb}`
+      : `Arrived at ${res.location.street}, ${res.location.suburb}!`)
     : res.reason;
   renderArrivalScreen();
 });
@@ -1995,9 +2071,16 @@ dom.heroHudPortrait.addEventListener('click', (e) => {
   openBloodlineModal();
 });
 
+dom.hapticsBtn.addEventListener('click', () => {
+  haptics.toggle();
+  syncHapticsUI();
+  sfx.cardSelect();
+});
+
 dom.muteBtn.addEventListener('click', () => {
   sfx.toggleMute();
   syncMuteUI();
+  haptics.tap();
   if (!sfx.muted) sfx.cardSelect();
 });
 
@@ -2097,10 +2180,16 @@ dom.battleShell.addEventListener('click', () => {
 
 dom.playSelectedBtn.addEventListener('click', (e) => {
   e.stopPropagation();
-  if (state && state.selectedUid) executePlayCard(state.selectedUid);
+  if (state && state.selectedUid) {
+    haptics.cardPlay();
+    executePlayCard(state.selectedUid);
+  }
 });
 
-dom.endTurnBtn.addEventListener('click', onEndTurn);
+dom.endTurnBtn.addEventListener('click', () => {
+  haptics.tap();
+  onEndTurn();
+});
 
 dom.rematchBtn.addEventListener('click', () => {
   dom.endModal.classList.add('hidden');
@@ -2112,10 +2201,42 @@ dom.rematchBtn.addEventListener('click', () => {
   }
 });
 
+dom.endShareTrophyBtn.addEventListener('click', () => {
+  const killer = state?.enemy?.name || bloodline.fallen?.[0]?.slainBy || 'Suburb Overlord';
+  openTrophyCardModal('fallen', killer);
+});
+
 dom.endWardrobeBtn.addEventListener('click', () => {
   dom.endModal.classList.add('hidden');
   state = null;
   setScreen('wardrobe');
+});
+
+dom.trophyShareBtn.addEventListener('click', async () => {
+  if (!currentTrophyBundle) return;
+  haptics.tap();
+  sfx.cardSelect();
+  const res = await shareOrDownloadTrophyCard(currentTrophyBundle);
+  if (res.method === 'share') {
+    dom.trophyShareNote.textContent = 'Shared via native Share Sheet!';
+  } else if (res.method === 'download') {
+    dom.trophyShareNote.textContent = `Downloaded ${currentTrophyBundle.filename}!`;
+  } else {
+    dom.trophyShareNote.textContent = 'Share cancelled — tap Save PNG anytime!';
+  }
+});
+
+dom.trophyDownloadBtn.addEventListener('click', () => {
+  if (!currentTrophyBundle) return;
+  haptics.tap();
+  sfx.coinSteal();
+  downloadTrophyCardPng(currentTrophyBundle.dataUrl, currentTrophyBundle.filename);
+  dom.trophyShareNote.textContent = `Saved ${currentTrophyBundle.filename}!`;
+});
+
+dom.trophyModalClose.addEventListener('click', () => dom.trophyModal.classList.add('hidden'));
+dom.trophyModal.addEventListener('click', (e) => {
+  if (e.target === dom.trophyModal) dom.trophyModal.classList.add('hidden');
 });
 
 dom.devBreakPoise.addEventListener('click', () => {
@@ -2192,8 +2313,20 @@ dom.battleShell.addEventListener('click', () => {
   }
 });
 
+// Phase 4: Register Offline-First Service Worker (cache-first for local commute play)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .catch(() => {
+        // ignore SW registration failures on non-HTTPS/restricted contexts
+      });
+  });
+}
+
 // Boot directly into Arrival-First Home Screen!
 syncMuteUI();
+syncHapticsUI();
 if (!world.activeEncounter) {
   rollArrivalEncounter(world, false);
 }

@@ -361,7 +361,7 @@ let portraitSeq = 1;
  * @param {'full'|'bust'} mode - 'full' for Heir Selection, Wardrobe & Ledger, 'bust' for compact Combat HUD
  * @param {string[]} equippedCosmetics - Array of equipped Regional Trophy Cosmetic visual keys
  */
-export function renderBrawlerSVG(look, mode = 'full', equippedCosmetics = []) {
+export function renderBrawlerSVG(look, mode = 'full', equippedCosmetics = [], options = {}) {
   const uid = `b_${portraitSeq++}`;
   const ink = '#130b1e';
   const { skin, accent, mustache, gender } = look;
@@ -393,9 +393,11 @@ export function renderBrawlerSVG(look, mode = 'full', equippedCosmetics = []) {
       </defs>
 
       <!-- Retro 80s Sunset Backdrop -->
+      ${options.transparentBg ? '' : `
       <rect x="0" y="0" width="120" height="158" fill="url(#sky_${uid})"/>
       <circle cx="60" cy="64" r="46" fill="#e88b3a" opacity="0.22"/>
       <path d="M0 128 H120 V158 H0 Z" fill="#1c122e" opacity="0.72"/>
+      `}
 
       <!-- Back Cosmetic Layer (Corsair Coat / Coastal Storm-Cape) -->
       ${renderCosmeticBack(cosmetics)}

@@ -542,34 +542,57 @@ export async function detectRealLocation(world) {
     let street = 'Local Street';
     let suburb = world.location.suburb || 'Nambour';
     let region = 'Detected Area';
+    let offlineFallback = false;
 
-    try {
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 3500);
-      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      });
-      window.clearTimeout(timer);
-      if (res.ok) {
-        const data = await res.json();
-        const addr = data.address || {};
-        street = addr.road || addr.pedestrian || addr.footway || addr.neighbourhood || 'Local Street';
-        suburb = addr.suburb || addr.town || addr.village || addr.city_district || addr.city || suburb;
-        region = addr.state || addr.country || region;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      offlineFallback = true;
+      street = `Offline Sector ${cellId.replace('cell_', '')}`;
+    } else {
+      try {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 3500);
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`;
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        window.clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const addr = data.address || {};
+          street = addr.road || addr.pedestrian || addr.footway || addr.neighbourhood || 'Local Street';
+          suburb = addr.suburb || addr.town || addr.village || addr.city_district || addr.city || suburb;
+          region = addr.state || addr.country || region;
+        } else {
+          offlineFallback = true;
+          street = `Offline Sector ${cellId.replace('cell_', '')}`;
+        }
+      } catch {
+        // Nominatim unreachable (commute tunnel / offline) — keep quantized GPS cell cleanly
+        offlineFallback = true;
+        street = `Offline Sector ${cellId.replace('cell_', '')}`;
       }
-    } catch {
-      // Nominatim network unavailable or blocked — keep quantized GPS coordinates cleanly
-      street = `Grid ${cellId.replace('cell_', '')}`;
     }
 
-    world.location = { lat, lon, street, suburb, region, cellId, source: 'gps' };
+    world.location = {
+      lat,
+      lon,
+      street,
+      suburb,
+      region,
+      cellId,
+      source: offlineFallback ? 'gps-offline' : 'gps',
+    };
     ensureTerritory(world, suburb);
     rollArrivalEncounter(world, false);
     saveWorld(world);
-    return { ok: true, location: world.location };
+    return { ok: true, offlineFallback, location: world.location };
   } catch {
-    return { ok: false, reason: 'GPS denied/unavailable — using Nambour fallback (spoof via DEV).' };
+    return {
+      ok: false,
+      reason: navigator.onLine === false
+        ? 'Offline commute mode — using local suburb cache (spoof via DEV).'
+        : 'GPS denied/unavailable — using local suburb fallback (spoof via DEV).',
+    };
   }
 }

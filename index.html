@@ -4,10 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#241938" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Flex Bloodline" />
   <meta name="description" content="An 80s Venice Beach bodybuilding deckbuilder where real-world arrivals trigger tactical street brawls against fantasy overlords—using only your fists, dirty moves, and whatever isn't bolted down." />
   <title>Flex of the Bloodline</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23241938'/%3E%3Crect x='4' y='4' width='56' height='56' rx='9' fill='none' stroke='%23c99b3b' stroke-width='4'/%3E%3Cpolygon points='32,10 48,32 32,54 16,32' fill='%233ec5e8' stroke='%23120b1c' stroke-width='3'/%3E%3Cpolygon points='32,16 40,32 32,48 24,32' fill='%23aef0ff' opacity='0.55'/%3E%3C/svg%3E" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -39,6 +44,18 @@
         </button>
 
         <div class="top-right">
+          <button id="haptics-btn" class="icon-btn" type="button" title="Toggle Mobile Haptics" aria-label="Toggle Mobile Haptics" aria-pressed="true">
+            <svg id="icon-haptics-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="7" y="4" width="10" height="16" rx="2"></rect>
+              <line x1="12" y1="17" x2="12" y2="17.01"></line>
+              <path d="M3.5 8.5c-.8 1.1-.8 5.9 0 7"></path>
+              <path d="M20.5 8.5c.8 1.1.8 5.9 0 7"></path>
+            </svg>
+            <svg id="icon-haptics-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="7" y="4" width="10" height="16" rx="2"></rect>
+              <line x1="3" y1="3" x2="21" y2="21"></line>
+            </svg>
+          </button>
           <button id="mute-btn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound" aria-pressed="false">
             <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -354,6 +371,7 @@
 
         <div class="end-actions">
           <button id="rematch-btn" class="rematch-btn" type="button">Return to Street</button>
+          <button id="end-share-trophy-btn" class="share-trophy-btn hidden" type="button">🏆 Share Trophy Card</button>
           <button id="end-wardrobe-btn" class="secondary-btn hidden" type="button">Open Wardrobe</button>
         </div>
       </div>
@@ -395,6 +413,24 @@
         </div>
         <p id="pile-modal-note" class="pile-modal-note">Remaining cards (order concealed).</p>
         <ul id="pile-modal-list" class="pile-list"></ul>
+      </div>
+    </div>
+
+    <!-- Phase 4: High-Res (1080x1350) Retro 80s Heir Trophy Card Modal -->
+    <div id="trophy-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trophy-modal-title">
+      <div class="modal-plaque trophy-plaque">
+        <div class="pile-modal-header">
+          <h2 id="trophy-modal-title" class="modal-title pile-title">Heir Trophy Card</h2>
+          <button id="trophy-modal-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="trophy-preview-wrap">
+          <img id="trophy-card-preview" class="trophy-preview-img" alt="Retro 80s Heir Trophy Trading Card" draggable="false" />
+        </div>
+        <p id="trophy-share-note" class="trophy-share-note">1080×1350 Collector Edition PNG ready to share!</p>
+        <div class="trophy-modal-actions">
+          <button id="trophy-share-btn" class="rematch-btn" type="button">📤 Share Card</button>
+          <button id="trophy-download-btn" class="secondary-btn" type="button">⬇ Save PNG</button>
+        </div>
       </div>
     </div>
   </div>
