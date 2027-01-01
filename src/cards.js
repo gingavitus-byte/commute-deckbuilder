@@ -58,8 +58,9 @@ export const CARD_DEFINITIONS = {
       <path d="M35 12L41 9M37 18L42 17" stroke-width="1.8" opacity="0.8"/>
     </svg>`,
     describe(ctx) {
-      const poise = this.poiseBreak + (ctx.turn1PoiseBonus || 0);
-      const poiseCls = ctx.turn1PoiseBonus ? 'val-boost' : 'val-poise';
+      const bonus = (ctx.turn1PoiseBonus || 0) + (ctx.chalkPoiseReady ? 1 : 0);
+      const poise = this.poiseBreak + bonus;
+      const poiseCls = bonus > 0 ? 'val-boost' : 'val-poise';
       return `Deal ${renderDmg(this.damage, ctx)} dmg.<br>Break <strong class="${poiseCls}">${poise}</strong> Poise. <span class="kw-exhaust">Exhaust</span>`;
     },
   },
@@ -141,8 +142,9 @@ export const CARD_DEFINITIONS = {
     </svg>`,
     describe(ctx) {
       const basePoise = ctx.enemyAttacking && !ctx.enemyBroken ? this.poiseBreakAttacking : this.poiseBreak;
-      const activePoise = basePoise + (ctx.turn1PoiseBonus || 0);
-      const poiseCls = (ctx.enemyAttacking && !ctx.enemyBroken) || ctx.turn1PoiseBonus ? 'val-boost' : 'val-poise';
+      const bonus = (ctx.turn1PoiseBonus || 0) + (ctx.chalkPoiseReady ? 1 : 0);
+      const activePoise = basePoise + bonus;
+      const poiseCls = (ctx.enemyAttacking && !ctx.enemyBroken) || bonus > 0 ? 'val-boost' : 'val-poise';
       return `Deal ${renderDmg(this.damage, ctx)} dmg. Break <strong class="${poiseCls}">${activePoise}</strong> Poise${ctx.enemyAttacking && !ctx.enemyBroken ? '!' : ' (3 if atk)'}. <span class="kw-exhaust">Exhaust</span>`;
     },
   },
@@ -196,8 +198,9 @@ export const CARD_DEFINITIONS = {
       <path d="M38 14V16M38 32V34M44 24H46" stroke-width="2"/>
     </svg>`,
     describe(ctx) {
-      const buffCls = ctx.enemyBuffing ? 'val-boost' : 'val-poise';
-      return `Deal ${renderDmg(this.damage, ctx)} dmg. If Buff/Blk: <strong class="${buffCls}">cancel</strong> &amp; <strong class="${buffCls}">2</strong> Poise.`;
+      const buffCls = ctx.enemyBuffing || ctx.chalkPoiseReady ? 'val-boost' : 'val-poise';
+      const chalkSuffix = ctx.chalkPoiseReady ? ' (+1 Chalk!)' : '';
+      return `Deal ${renderDmg(this.damage, ctx)} dmg. If Buff/Blk: <strong class="${buffCls}">cancel</strong> &amp; <strong class="${buffCls}">${2 + (ctx.chalkPoiseReady ? 1 : 0)}</strong> Poise${chalkSuffix}.`;
     },
   },
 
@@ -220,8 +223,10 @@ export const CARD_DEFINITIONS = {
       <circle cx="24" cy="24" r="4" fill="currentColor"/>
     </svg>`,
     describe(ctx) {
-      const poise = this.poiseBreak + (ctx.turn1PoiseBonus || 0);
-      return `Deal ${renderDmg(this.damage, ctx)}, <strong class="val-poise">${poise}</strong> Poise, <strong class="val-sig">Weak</strong> (-50%). <span class="kw-exhaust">Exhaust</span>`;
+      const bonus = (ctx.turn1PoiseBonus || 0) + (ctx.chalkPoiseReady ? 1 : 0);
+      const poise = this.poiseBreak + bonus;
+      const cls = bonus > 0 ? 'val-boost' : 'val-poise';
+      return `Deal ${renderDmg(this.damage, ctx)}, <strong class="${cls}">${poise}</strong> Poise, <strong class="val-sig">Weak</strong> (-50%). <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 
@@ -246,8 +251,9 @@ export const CARD_DEFINITIONS = {
       <circle cx="29.5" cy="22.5" r="1.2" fill="currentColor"/>
       <path d="M15 13C17 13 18.5 14.2 18.5 16C18.5 17.5 16.5 18 16.5 19.5" opacity="0.75"/>
     </svg>`,
-    describe() {
-      return `<strong class="val-sig">Cancel</strong> enemy intent. Draw <strong class="val-gold">1</strong>. <span class="kw-exhaust">Exhaust</span>`;
+    describe(ctx = {}) {
+      const chalkBit = ctx.chalkPoiseReady ? ' +<strong class="val-boost">1</strong> Poise!' : '';
+      return `<strong class="val-sig">Cancel</strong> enemy intent. Draw <strong class="val-gold">1</strong>.${chalkBit} <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 
@@ -270,8 +276,10 @@ export const CARD_DEFINITIONS = {
       <path d="M35 12L41 9M36 18L43 18M34 25L40 28" stroke-width="2.1"/>
     </svg>`,
     describe(ctx) {
-      const poise = this.poiseBreak + (ctx.turn1PoiseBonus || 0);
-      return `Deal ${renderDmg(this.damage, ctx)}. Strip <strong class="val-block">ALL</strong> Block &amp; <strong class="val-poise">${poise}</strong> Poise.`;
+      const bonus = (ctx.turn1PoiseBonus || 0) + (ctx.chalkPoiseReady ? 1 : 0);
+      const poise = this.poiseBreak + bonus;
+      const cls = bonus > 0 ? 'val-boost' : 'val-poise';
+      return `Deal ${renderDmg(this.damage, ctx)}. Strip <strong class="val-block">ALL</strong> Block &amp; <strong class="${cls}">${poise}</strong> Poise.`;
     },
   },
 
@@ -298,7 +306,8 @@ export const CARD_DEFINITIONS = {
       <path d="M33 9L36 11M42 19L45 19" stroke-width="1.8"/>
     </svg>`,
     describe(ctx) {
-      return `Deal ${renderDmg(this.damage, ctx)} dmg. Apply <strong class="val-sig">Blind</strong> (-50% next atk).`;
+      const chalkBit = ctx.chalkPoiseReady ? ' +<strong class="val-boost">1</strong> Poise!' : '';
+      return `Deal ${renderDmg(this.damage, ctx)} dmg. Apply <strong class="val-sig">Blind</strong> (-50% next atk).${chalkBit}`;
     },
   },
 
@@ -350,7 +359,9 @@ export const CARD_DEFINITIONS = {
       <circle cx="40" cy="13" r="1.6" fill="currentColor"/>
     </svg>`,
     describe(ctx) {
-      return `Deal ${renderDmg(this.damage, ctx)}, <strong class="val-sig">Blind</strong> &amp; <strong class="val-poise">1</strong> Poise. <span class="kw-exhaust">Exhaust</span>`;
+      const poise = this.poiseBreak + (ctx.chalkPoiseReady ? 1 : 0);
+      const cls = ctx.chalkPoiseReady ? 'val-boost' : 'val-poise';
+      return `Deal ${renderDmg(this.damage, ctx)}, <strong class="val-sig">Blind</strong> &amp; <strong class="${cls}">${poise}</strong> Poise. <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 
@@ -376,6 +387,30 @@ export const CARD_DEFINITIONS = {
     </svg>`,
     describe() {
       return `<strong class="val-dmg">Unplayable.</strong><br>Too bulky to drop!`;
+    },
+  },
+
+  // Unplayable crash card shuffled on Turn 3 by "Triple-Scoop Pre-Workout" ritual
+  the_jitters: {
+    id: 'the_jitters',
+    name: 'The Jitters',
+    cost: 0,
+    unplayable: true,
+    type: 'junk',
+    signature: false,
+    gearSlot: 'Crash',
+    gearName: 'Pre-Workout Crash',
+    numeral: '⚡',
+    damage: 0,
+    block: 0,
+    poiseBreak: 0,
+    exhaust: false,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="27,7 14,26 23,26 20,41 34,21 25,21" fill="currentColor" fill-opacity="0.24"/>
+      <path d="M8 17L12 20L8 23M40 25L36 28L40 31" stroke-width="2"/>
+    </svg>`,
+    describe() {
+      return `<strong class="val-dmg">Unplayable.</strong><br>Heart rate: 240 BPM!`;
     },
   },
 

@@ -120,6 +120,65 @@ export const GYM_UPGRADES = [
   { id: 'wristTape', name: 'Reinforced Tape', maxLevel: 3, baseCost: 45, desc: '+2 Starting Block each fight' },
 ];
 
+// Garage Gym Pre-Fight Rituals (Campfire Rest buffs — pick 1 active for the next combat encounter)
+export const PRE_FIGHT_RITUALS = [
+  {
+    id: 'mixtape',
+    name: 'Fresh 80s Mixtape',
+    shortName: '80s Mixtape',
+    hudLabel: 'Mixtape',
+    icon: '📼',
+    cost: 0,
+    desc: 'Next fight: +1 Energy & +1 card drawn on Turn 1.',
+    badgeTone: 'cyan',
+  },
+  {
+    id: 'chicken_broccoli',
+    name: 'Chicken & Broccoli Rage',
+    shortName: 'Broccoli Rage',
+    hudLabel: 'Broccoli',
+    icon: '🍗',
+    cost: 0,
+    desc: '+3 Attack DMG all fight, but start hangry at -5 HP.',
+    badgeTone: 'amber',
+  },
+  {
+    id: 'triple_scoop',
+    name: 'Triple-Scoop Pre-Workout',
+    shortName: 'Triple-Scoop',
+    hudLabel: '3× Scoop',
+    icon: '🥤',
+    cost: 10,
+    desc: '+1⚡ & +4 ATK DMG Turns 1–2. Turn 3: CRASH (-1⚡ & +1 Jitters).',
+    badgeTone: 'neon',
+  },
+  {
+    id: 'cheat_day',
+    name: 'Cheat Day Overload',
+    shortName: 'Cheat Day',
+    hudLabel: 'Cheat Day',
+    icon: '🍕',
+    cost: 10,
+    desc: 'Heal to 100% HP & +15 temp Max HP next fight, but Turn 1 draws -1 card.',
+    badgeTone: 'gold',
+  },
+  {
+    id: 'chalk_foam_roll',
+    name: 'Chalk Up & Foam Roll',
+    shortName: 'Chalk & Roll',
+    hudLabel: 'Chalk Up',
+    icon: '🏋️',
+    cost: 0,
+    desc: 'Clear all Scars, heal +20 HP & 1st Street Prop/Signature breaks +1 Poise.',
+    badgeTone: 'emerald',
+  },
+];
+
+export function getPreFightRitual(ritualId) {
+  if (!ritualId) return null;
+  return PRE_FIGHT_RITUALS.find((r) => r.id === ritualId) || null;
+}
+
 export function getGymUpgradeCost(bloodline, upgradeId) {
   const spec = GYM_UPGRADES.find((u) => u.id === upgradeId);
   const lvl = bloodline.gymUpgrades?.[upgradeId] || 0;
@@ -151,6 +210,7 @@ function hydrateHeroFields(hero, bloodline = null) {
   }
   hero.scars = Number(hero.scars || 0);
   hero.tonicActive = Boolean(hero.tonicActive);
+  hero.activeRitual = getPreFightRitual(hero.activeRitual) ? hero.activeRitual : null;
   hero.scrollCards = Array.isArray(hero.scrollCards) ? hero.scrollCards : [];
   hero.cardUpgrades = hero.cardUpgrades && typeof hero.cardUpgrades === 'object'
     ? hero.cardUpgrades
@@ -333,12 +393,59 @@ export function buyGymUpgrade(bloodline, upgradeId) {
   return { ok: true, newLevel: lvl + 1, cost };
 }
 
+export function selectPreFightRitual(bloodline, ritualId) {
+  const ritual = getPreFightRitual(ritualId);
+  if (!ritual) return { ok: false, reason: 'Unknown ritual.' };
+
+  const hero = bloodline.currentHero;
+  if (hero.activeRitual === ritual.id) {
+    return { ok: false, reason: `${ritual.name} is already active!` };
+  }
+
+  const cost = ritual.cost || 0;
+  if (cost > 0 && bloodline.gold < cost) {
+    return { ok: false, reason: `Need ${cost}G for ${ritual.name}.` };
+  }
+
+  if (cost > 0) {
+    bloodline.gold -= cost;
+  }
+
+  hero.maxHp = getHeroMaxHp(hero, bloodline);
+  let clearedScars = 0;
+  let healedAmount = 0;
+
+  if (ritual.id === 'cheat_day') {
+    const prevHp = hero.currentHp;
+    hero.currentHp = hero.maxHp;
+    healedAmount = Math.max(0, hero.currentHp - prevHp);
+  } else if (ritual.id === 'chalk_foam_roll') {
+    clearedScars = hero.scars || 0;
+    hero.scars = 0;
+    const prevHp = hero.currentHp;
+    hero.currentHp = Math.min(hero.maxHp, prevHp + 20);
+    healedAmount = Math.max(0, hero.currentHp - prevHp);
+  }
+
+  hero.activeRitual = ritual.id;
+  saveBloodline(bloodline);
+
+  return {
+    ok: true,
+    ritual,
+    costPaid: cost,
+    clearedScars,
+    healedAmount,
+  };
+}
+
 export function recordStreetAmbushLoss(bloodline) {
   const hero = bloodline.currentHero;
   hero.scars = (hero.scars || 0) + 1;
-  // Non-lethal retreat: hero escapes bruised at 25% HP with 1 new Scar card!
+  // Non-lethal retreat: hero escapes bruised at 30% HP with 1 new Scar card!
   hero.currentHp = Math.max(12, Math.floor(hero.maxHp * 0.3));
   hero.tonicActive = false;
+  hero.activeRitual = null;
   hero.scrollCards = [];
   saveBloodline(bloodline);
   return { totalScars: hero.scars };
@@ -352,6 +459,7 @@ export function recordVictory(bloodline, baseGold = 50, bonusGold = 0) {
   bloodline.gold += goldEarned;
   bloodline.currentHero.wins = (bloodline.currentHero.wins || 0) + 1;
   bloodline.currentHero.tonicActive = false;
+  bloodline.currentHero.activeRitual = null;
   bloodline.currentHero.scrollCards = [];
   saveBloodline(bloodline);
   return { goldEarned, glassesBonus };
@@ -378,6 +486,7 @@ export function recordHeroDeath(bloodline, killerName = 'Varek, Overlord of Namb
     lastSlainGen: hero.generation,
   };
 
+  hero.activeRitual = null;
   saveBloodline(bloodline);
 }
 
@@ -387,6 +496,7 @@ export function crownHeir(bloodline, chosenHeir) {
   bloodline.currentHero.currentHp = bloodline.currentHero.maxHp;
   bloodline.currentHero.scars = 0;
   bloodline.currentHero.tonicActive = false;
+  bloodline.currentHero.activeRitual = null;
   bloodline.currentHero.scrollCards = [];
   saveBloodline(bloodline);
   return bloodline;

@@ -850,6 +850,102 @@ class SoundEngine {
       osc.stop(now + i * 0.12 + 0.7);
     });
   }
+
+  // 1980s synthwave cassette hype arpeggio ("Fresh 80s Mixtape" ritual)
+  mixtapeHype() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Bright 80s keytar/synthwave rising triad: C5 -> E5 -> G5 -> C6
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const t = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      osc.type = i === 3 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1600, t);
+      lp.frequency.exponentialRampToValueAtTime(3200, t + 0.14);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.095, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + (i === 3 ? 0.36 : 0.16));
+
+      osc.connect(lp);
+      lp.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + (i === 3 ? 0.38 : 0.18));
+    });
+  }
+
+  // Comical descending caffeine-buzz power-down ("PRE-WORKOUT CRASH!" on Turn 3)
+  preWorkoutCrash() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Jittery high synth screech dropping flat like a dying tape deck
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.24);
+    osc.frequency.exponentialRampToValueAtTime(68, now + 0.56);
+
+    const vibrato = ctx.createOscillator();
+    vibrato.frequency.value = 34;
+    const vibGain = ctx.createGain();
+    vibGain.gain.setValueAtTime(38, now);
+    vibGain.gain.exponentialRampToValueAtTime(6, now + 0.52);
+    vibrato.connect(vibGain);
+    vibGain.connect(osc.frequency);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1800, now);
+    lp.frequency.exponentialRampToValueAtTime(240, now + 0.54);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+
+    vibrato.start(now);
+    osc.start(now);
+    vibrato.stop(now + 0.6);
+    osc.stop(now + 0.6);
+  }
+
+  // Punchy 80s garage-gym power chord chime when priming a Pre-Fight Ritual
+  ritualActivate() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    [329.63, 493.88, 659.25].forEach((freq, i) => {
+      const t = now + i * 0.04;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.28);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  }
 }
 
 export const sfx = new SoundEngine();

@@ -9,15 +9,18 @@ import {
   generateHeirCandidates,
   getGymUpgradeCost,
   getHeroMaxHp,
+  getPreFightRitual,
   GYM_UPGRADES,
   hasTrait,
   HEIR_TRAITS,
   loadBloodline,
+  PRE_FIGHT_RITUALS,
   recordHeroDeath,
   recordStreetAmbushLoss,
   recordVictory,
   restAtSanctuary,
   saveBloodline,
+  selectPreFightRitual,
   toRoman,
 } from './bloodline.js';
 import {
@@ -175,6 +178,14 @@ const dom = {
   playerBlockText: document.getElementById('player-block-text'),
   playerRipostePill: document.getElementById('player-riposte-pill'),
   playerRiposteCount: document.getElementById('player-riposte-count'),
+  playerRitualPill: document.getElementById('player-ritual-pill'),
+  playerRitualIcon: document.getElementById('player-ritual-icon'),
+  playerRitualLabel: document.getElementById('player-ritual-label'),
+  ritualTooltip: document.getElementById('ritual-tooltip'),
+  ritualTooltipIcon: document.getElementById('ritual-tooltip-icon'),
+  ritualTooltipName: document.getElementById('ritual-tooltip-name'),
+  ritualTooltipState: document.getElementById('ritual-tooltip-state'),
+  ritualTooltipDesc: document.getElementById('ritual-tooltip-desc'),
   playerHeroTag: document.getElementById('player-hero-tag'),
   playerFloats: document.getElementById('player-floats'),
   endTurnBtn: document.getElementById('end-turn-btn'),
@@ -232,6 +243,7 @@ let heroCalloutTimer = null;
 let lastOutcomeHandled = null;
 let lastOutcomeSummary = null;
 let gpsToast = '';
+let ritualTooltipOpen = false;
 
 function schedule(fn, ms) {
   const id = window.setTimeout(fn, ms);
@@ -411,6 +423,28 @@ function renderArrivalScreen() {
   // Encounter Card Body
   let encounterCardHtml = '';
   if (isHome && enc.type === 'sanctuary') {
+    const activeRitualObj = getPreFightRitual(hero.activeRitual);
+    const ritualsHtml = PRE_FIGHT_RITUALS.map((r) => {
+      const isSelected = hero.activeRitual === r.id;
+      const canAfford = r.cost === 0 || bloodline.gold >= r.cost;
+      const btnLabel = isSelected ? '✓ READY' : (r.cost === 0 ? 'FREE' : `${r.cost}G`);
+      return `
+        <div class="ritual-row${isSelected ? ' is-active' : ''}" data-ritual-id="${r.id}">
+          <span class="ritual-icon-badge" aria-hidden="true">${r.icon}</span>
+          <div class="ritual-info">
+            <span class="ritual-name">${r.name}</span>
+            <span class="ritual-desc">${r.desc}</span>
+          </div>
+          <button
+            type="button"
+            class="ritual-pick-btn${isSelected ? ' is-active' : ''}"
+            data-ritual-pick="${r.id}"
+            ${isSelected || !canAfford ? 'disabled' : ''}
+          >${btnLabel}</button>
+        </div>
+      `;
+    }).join('');
+
     const gymHtml = GYM_UPGRADES.map((u) => {
       const lvl = bloodline.gymUpgrades[u.id] || 0;
       const maxed = lvl >= u.maxLevel;
@@ -440,10 +474,21 @@ function renderArrivalScreen() {
           <span class="arrival-sub-tag">SAFE CAMP · NO AMBUSHES</span>
         </div>
         <h2 class="arrival-card-title">Garage Gym &amp; Recovery Camp</h2>
-        <p class="arrival-card-copy">Catch your breath, patch up Street Scars, and pump iron for every future McBrawl Heir.</p>
+        <p class="arrival-card-copy">Catch your breath, pick 1 Pre-Fight Ritual for your next brawl, or upgrade permanent garage gear.</p>
         <button id="sanctuary-rest-btn" class="primary-cta-btn" type="button">
           Rest &amp; Heal Full (${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · Clear ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}` : ''})
         </button>
+
+        <div class="sanctuary-subhead">
+          <span class="sanctuary-subhead-title">🔥 Pre-Fight Rituals</span>
+          <span class="sanctuary-subhead-note">${activeRitualObj ? `${activeRitualObj.icon} ${activeRitualObj.shortName} Primed` : 'Pick 1 · Next Fight'}</span>
+        </div>
+        <div id="sanctuary-ritual-list" class="ritual-list">${ritualsHtml}</div>
+
+        <div class="sanctuary-subhead">
+          <span class="sanctuary-subhead-title">🏋️ Permanent Gym Upgrades</span>
+          <span class="sanctuary-subhead-note">Bloodline-Wide</span>
+        </div>
         <div class="gym-list">${gymHtml}</div>
       </div>
     `;
@@ -626,6 +671,7 @@ function renderArrivalScreen() {
           <div class="arrival-hero-stats">
             <span class="mini-stat hp">♥ ${hero.currentHp}/${hero.maxHp}</span>
             ${hero.scars > 0 ? `<span class="mini-stat scar">✕ ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}</span>` : '<span class="mini-stat ok">No Scars</span>'}
+            ${getPreFightRitual(hero.activeRitual) ? `<span class="mini-stat ritual">${getPreFightRitual(hero.activeRitual).icon} ${getPreFightRitual(hero.activeRitual).shortName}</span>` : ''}
             ${hero.tonicActive ? '<span class="mini-stat buff">🧪 Tonic</span>' : ''}
             ${hero.scrollCards.length > 0 ? '<span class="mini-stat buff">📜 Sand</span>' : ''}
           </div>
@@ -662,6 +708,29 @@ function renderArrivalScreen() {
       : `Rested at Home Sanctuary! Full ${res.healedTo} HP.`;
     renderTopBloodline();
     renderArrivalScreen();
+  });
+
+  dom.arrivalContent.querySelectorAll('[data-ritual-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = selectPreFightRitual(bloodline, btn.dataset.ritualPick);
+      if (res.ok) {
+        if (res.ritual.id === 'mixtape') {
+          sfx.mixtapeHype();
+        } else {
+          sfx.ritualActivate();
+        }
+        const extras = [];
+        if (res.clearedScars > 0) extras.push(`cleared ${res.clearedScars} Scar(s)`);
+        if (res.healedAmount > 0) extras.push(`+${res.healedAmount} HP`);
+        const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
+        gpsToast = `${res.ritual.icon} ${res.ritual.name} primed for your next fight!${suffix}`;
+        renderTopBloodline();
+        renderArrivalScreen();
+      } else if (res.reason) {
+        gpsToast = res.reason;
+        renderArrivalScreen();
+      }
+    });
   });
 
   dom.arrivalContent.querySelectorAll('[data-gym-buy]').forEach((btn) => {
@@ -939,6 +1008,8 @@ function startCombatWithEnemy(enemyConfig) {
 
   lastOutcomeHandled = null;
   lastOutcomeSummary = null;
+  ritualTooltipOpen = false;
+  dom.ritualTooltip.classList.add('hidden');
   state = createCombatState(bloodline, enemyConfig);
   animateNextDeal = true;
 
@@ -951,6 +1022,33 @@ function startCombatWithEnemy(enemyConfig) {
     }, 260);
   }
 
+  // Active Pre-Fight Ritual opening hype / callouts / Web Audio synth cues!
+  const activeRitual = getPreFightRitual(state.activeRitual);
+  if (activeRitual) {
+    schedule(() => {
+      if (activeRitual.id === 'mixtape') {
+        sfx.mixtapeHype();
+        retriggerClass(dom.energyOrb, 'pulse');
+        spawnFloat(dom.playerFloats, '📼 +1⚡ +1 CARD!', 'gold', 0);
+        showHeroCallout('PUMP UP THE JAM!!');
+      } else if (activeRitual.id === 'chicken_broccoli') {
+        spawnFloat(dom.playerFloats, '-5 HANGRY · +3 DMG', 'player-dmg', 0);
+        showHeroCallout('HANGRY GAINS!!');
+      } else if (activeRitual.id === 'triple_scoop') {
+        sfx.mixtapeHype();
+        retriggerClass(dom.energyOrb, 'pulse');
+        spawnFloat(dom.playerFloats, '🥤 +1⚡ +4 DMG!', 'gold', 0);
+        showHeroCallout('THREE SCOOPS DEEP!!');
+      } else if (activeRitual.id === 'cheat_day') {
+        spawnFloat(dom.playerFloats, '🍕 +15 MAX HP!', 'gold', 0);
+        showHeroCallout('TOO MANY CARBS...');
+      } else if (activeRitual.id === 'chalk_foam_roll') {
+        spawnFloat(dom.playerFloats, '🏋️ +1 PROP/SIG POISE', 'poise', 0);
+        showHeroCallout('CHALKED UP!!');
+      }
+    }, 200);
+  }
+
   // Trait #8: Kleptomaniac — steal 15 Gold immediately on Turn 1 (kept even on defeat!)
   if (state.turn1StolenGold > 0) {
     addStolenGold(bloodline, state.turn1StolenGold);
@@ -958,9 +1056,9 @@ function startCombatWithEnemy(enemyConfig) {
     schedule(() => {
       sfx.coinSteal();
       spawnFloat(dom.playerFloats, `+${state.turn1StolenGold}G YOINK!`, 'gold', 0);
-      showHeroCallout('YOINK! +15 GOLD!');
-    }, 180);
-  } else if (state.soreLoserActive) {
+      if (!activeRitual) showHeroCallout('YOINK! +15 GOLD!');
+    }, activeRitual ? 520 : 180);
+  } else if (state.soreLoserActive && !activeRitual) {
     schedule(() => {
       showHeroCallout('THIS IS FOR LAST GEN!!');
     }, 180);
@@ -1070,11 +1168,66 @@ function renderPlayer() {
   dom.playerHpTrack.setAttribute('aria-valuemax', String(player.maxHp));
   dom.playerHpTrack.setAttribute('aria-valuenow', String(player.hp));
 
-  dom.playerBlockText.textContent = `${player.block} Block`;
+  const ritual = getPreFightRitual(state.activeRitual);
+  dom.playerBlockText.textContent = ritual ? `${player.block} Blk` : `${player.block} Block`;
   dom.playerBlockPill.classList.toggle('has-block', player.block > 0);
 
   dom.playerRipostePill.classList.toggle('hidden', player.riposteStacks <= 0);
   dom.playerRiposteCount.textContent = String(player.riposteStacks);
+
+  if (ritual) {
+    let statusTag = 'ACTIVE';
+    let pillExtra = '';
+    let stateClass = '';
+    if (ritual.id === 'triple_scoop') {
+      if (state.preWorkoutCrashed || state.turn >= 3) {
+        statusTag = state.turn === 3 ? 'CRASHED (-1⚡)' : 'CRASHED';
+        pillExtra = 'is-crashed';
+        stateClass = 'crashed';
+      } else {
+        statusTag = `PEAK · TURN ${state.turn}/2`;
+      }
+    } else if (ritual.id === 'chalk_foam_roll') {
+      if (state.chalkPoiseReady) {
+        statusTag = '+1 POISE READY';
+      } else {
+        statusTag = 'BONUS USED';
+        pillExtra = 'is-spent';
+        stateClass = 'spent';
+      }
+    } else if (ritual.id === 'mixtape' || ritual.id === 'cheat_day') {
+      if (state.turn > 1) {
+        statusTag = ritual.id === 'cheat_day' ? '+15 MAX HP ACTIVE' : 'TURN 1 APPLIED';
+        if (ritual.id === 'mixtape') {
+          pillExtra = 'is-spent';
+          stateClass = 'spent';
+        }
+      } else {
+        statusTag = ritual.id === 'mixtape' ? 'TURN 1 HYPE' : 'SLUGGISH T1';
+      }
+    } else if (ritual.id === 'chicken_broccoli') {
+      statusTag = '+3 ATK ALL FIGHT';
+    }
+
+    dom.playerRitualPill.className = `status-pill ritual-pill tone-${ritual.badgeTone}${pillExtra ? ` ${pillExtra}` : ''}`;
+    dom.playerRitualIcon.textContent = ritual.icon;
+    dom.playerRitualLabel.textContent = ritual.hudLabel || ritual.shortName;
+    dom.playerRitualPill.setAttribute('aria-expanded', String(ritualTooltipOpen));
+
+    dom.ritualTooltipIcon.textContent = ritual.icon;
+    dom.ritualTooltipName.textContent = ritual.name;
+    dom.ritualTooltipState.textContent = statusTag;
+    dom.ritualTooltipState.className = `ritual-tooltip-state${stateClass ? ` ${stateClass}` : ''}`;
+    dom.ritualTooltipDesc.textContent = ritual.desc;
+    dom.ritualTooltip.classList.toggle('hidden', !ritualTooltipOpen);
+  } else {
+    dom.playerRitualPill.classList.add('hidden');
+    dom.ritualTooltip.classList.add('hidden');
+    ritualTooltipOpen = false;
+  }
+
+  // Keep player status strip single-line & crisp on 390px: hide hero name pill while Ritual badge is shown (hero portrait is right beside it)
+  dom.playerHeroTag.classList.toggle('hidden', Boolean(ritual));
 
   const isPlayerTurn = state.phase === 'player';
   dom.endTurnBtn.disabled = !isPlayerTurn;
@@ -1095,7 +1248,9 @@ function renderConduit() {
       dom.selectedCardTitle.textContent = displayName;
       dom.selectedCardMeta.textContent = selected.def.id === 'scar'
         ? 'Unplayable Scar — rest at Home Sanctuary to clear!'
-        : 'Unplayable Kleptomaniac baggage!';
+        : selected.def.id === 'the_jitters'
+          ? 'Unplayable Pre-Workout Crash jitters!'
+          : 'Unplayable Kleptomaniac baggage!';
       dom.playSelectedBtn.disabled = true;
       dom.playSelectedBtn.textContent = 'STUCK';
     } else {
@@ -1582,6 +1737,9 @@ function handleCardEvents(events) {
           spawnFloat(dom.enemyFloats, `-${evt.pipsLost} POISE`, 'poise', 38);
         }
         break;
+      case 'chalk_poise_bonus':
+        spawnFloat(dom.enemyFloats, '🏋️ +1 CHALK POISE!', 'poise', -36);
+        break;
       case 'poise_broken':
         brokePoise = true;
         break;
@@ -1747,10 +1905,20 @@ function onEndTurn() {
           : 640;
 
     schedule(() => {
+      ritualTooltipOpen = false;
       const startEvents = startNextPlayerTurn(state);
       const drawEvt = startEvents.find((e) => e.type === 'player_turn_started');
+      const crashedEvt = startEvents.find((e) => e.type === 'pre_workout_crash');
       animateNextDeal = true;
-      if (drawEvt?.bonusEnergy > 0) {
+      if (crashedEvt) {
+        sfx.preWorkoutCrash();
+        retriggerClass(dom.battleShell, 'shake-light');
+        showHeroCallout('PRE-WORKOUT CRASH!');
+        spawnFloat(dom.playerFloats, '-1⚡ CRASH!', 'player-dmg', -18);
+        schedule(() => {
+          spawnFloat(dom.playerFloats, '+1 THE JITTERS!', 'status', 20);
+        }, 160);
+      } else if (drawEvt?.bonusEnergy > 0) {
         retriggerClass(dom.energyOrb, 'pulse');
       }
       if (drawEvt) {
@@ -1903,6 +2071,27 @@ dom.enemyIntent.addEventListener('click', (e) => {
     sfx.squintClick();
     showHeroCallout('*SQUINTS HARD*');
     renderEnemy();
+  }
+});
+
+dom.playerRitualPill.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!state || !state.activeRitual) return;
+  ritualTooltipOpen = !ritualTooltipOpen;
+  sfx.cardSelect();
+  renderPlayer();
+});
+
+dom.ritualTooltip.addEventListener('click', (e) => {
+  e.stopPropagation();
+  ritualTooltipOpen = false;
+  renderPlayer();
+});
+
+dom.battleShell.addEventListener('click', () => {
+  if (ritualTooltipOpen && state) {
+    ritualTooltipOpen = false;
+    renderPlayer();
   }
 });
 

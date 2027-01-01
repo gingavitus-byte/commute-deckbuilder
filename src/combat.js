@@ -21,6 +21,8 @@ export function getHeroAttackBonus(state) {
   if (hasTrait(state.hero, 'no_indoor_voice')) bonus += 2;
   if (hasTrait(state.hero, 'bad_knees')) bonus += 3;
   if (state.soreLoserActive) bonus += 4;
+  if (state.activeRitual === 'chicken_broccoli') bonus += 3;
+  if (state.activeRitual === 'triple_scoop' && state.turn <= 2) bonus += 4;
   return bonus;
 }
 
@@ -50,6 +52,7 @@ export function formatCardTitle(state, rawName) {
 export function createCombatState(bloodline, enemyConfig = null) {
   const hero = bloodline.currentHero;
   const cfg = enemyConfig || buildOverlordConfig('Nambour', 'default', 1, null);
+  const activeRitual = hero.activeRitual || null;
 
   const soreLoserActive =
     hasTrait(hero, 'sore_loser') &&
@@ -66,12 +69,33 @@ export function createCombatState(bloodline, enemyConfig = null) {
 
   const deck = shuffle(createStarterDeck(extraCards));
 
-  const playerMaxHp = getHeroMaxHp(hero, bloodline);
-  const startHp = Math.min(playerMaxHp, Math.max(1, hero.currentHp || playerMaxHp));
+  const baseMaxHp = getHeroMaxHp(hero, bloodline);
+  const tempMaxHpBonus = activeRitual === 'cheat_day' ? 15 : 0;
+  const playerMaxHp = baseMaxHp + tempMaxHpBonus;
+
+  let startHp = Math.min(baseMaxHp, Math.max(1, hero.currentHp || baseMaxHp));
+  let ritualStartHpDelta = 0;
+  if (activeRitual === 'cheat_day') {
+    startHp = playerMaxHp;
+    ritualStartHpDelta = 15;
+  } else if (activeRitual === 'chicken_broccoli') {
+    const prev = startHp;
+    startHp = Math.max(1, startHp - 5);
+    ritualStartHpDelta = startHp - prev;
+  }
+
+  const ritualTurn1Energy =
+    activeRitual === 'mixtape' || activeRitual === 'triple_scoop' ? 1 : 0;
   const turn1BonusEnergy =
     (hasTrait(hero, 'main_character') ? 1 : 0) +
     (hasTrait(hero, 'caffeinated') ? 1 : 0) +
-    (hero.tonicActive ? 1 : 0);
+    (hero.tonicActive ? 1 : 0) +
+    ritualTurn1Energy;
+
+  const turn1DrawCount =
+    HAND_DRAW_COUNT +
+    (activeRitual === 'mixtape' ? 1 : 0) +
+    (activeRitual === 'cheat_day' ? -1 : 0);
 
   const enemyMaxPoise = cfg.poise + (hasTrait(hero, 'no_indoor_voice') ? 1 : 0);
   const enrageThreshold = cfg.hasEnrage ? Math.floor(cfg.hp / 2) : 0;
@@ -85,6 +109,10 @@ export function createCombatState(bloodline, enemyConfig = null) {
     gymHeavyBag: bloodline.gymUpgrades?.heavyBag || 0,
     gymWristTape: bloodline.gymUpgrades?.wristTape || 0,
     tonicActive: Boolean(hero.tonicActive),
+    activeRitual,
+    ritualStartHpDelta,
+    chalkPoiseReady: activeRitual === 'chalk_foam_roll',
+    preWorkoutCrashed: false,
     jabBonus: hero.cardUpgrades?.jabBonus || 0,
     coneBonus: hero.cardUpgrades?.coneBonus || 0,
     soreLoserActive,
@@ -148,7 +176,7 @@ export function createCombatState(bloodline, enemyConfig = null) {
     },
   };
 
-  drawCards(state, HAND_DRAW_COUNT);
+  drawCards(state, turn1DrawCount);
   return state;
 }
 
@@ -245,6 +273,7 @@ export function getCardContext(state) {
     enemyBuffing: intent.type === 'defend',
     attackBonus: getHeroAttackBonus(state),
     turn1PoiseBonus: getTurn1PoiseBonus(state),
+    chalkPoiseReady: Boolean(state.chalkPoiseReady),
     jabBonus: state.jabBonus || 0,
     coneBonus: state.coneBonus || 0,
   };
@@ -508,6 +537,14 @@ export function playCard(state, uid) {
   }
   if (def.type === 'attack' && getTurn1PoiseBonus(state) > 0) {
     poiseAmount += 1;
+  }
+  const isPropOrSignature = def.signature || (def.gearSlot === 'Prop' && def.type === 'attack');
+  let usedChalkBonus = false;
+  if (state.chalkPoiseReady && isPropOrSignature) {
+    poiseAmount += 1;
+    state.chalkPoiseReady = false;
+    usedChalkBonus = true;
+    events.push({ type: 'chalk_poise_bonus' });
   }
 
   if (poiseAmount > 0 && state.enemy.hp > 0 && !triggeredEnrage) {
@@ -789,18 +826,39 @@ export function startNextPlayerTurn(state) {
   state.player.block = 0;
   state.player.riposteStacks = 0;
 
-  const bonusEnergy = state.player.nextTurnBonusEnergy || 0;
+  const events = [];
+  let bonusEnergy = state.player.nextTurnBonusEnergy || 0;
   state.player.nextTurnBonusEnergy = 0;
-  state.player.energy = state.player.maxEnergy + bonusEnergy;
 
+  // Triple-Scoop Pre-Workout: +1 Energy on Turn 2, then CRASH on Turn 3!
+  let preWorkoutCrashedNow = false;
+  let tripleScoopTurn2 = false;
+  if (state.activeRitual === 'triple_scoop') {
+    if (state.turn === 2) {
+      bonusEnergy += 1;
+      tripleScoopTurn2 = true;
+    } else if (state.turn === 3 && !state.preWorkoutCrashed) {
+      state.preWorkoutCrashed = true;
+      preWorkoutCrashedNow = true;
+      bonusEnergy -= 1;
+      shuffleIntoDiscard(state, 'the_jitters');
+      events.push({ type: 'pre_workout_crash' });
+    }
+  }
+
+  state.player.energy = Math.max(0, state.player.maxEnergy + bonusEnergy);
   state.intentRevealed = !hasTrait(state.hero, 'forgot_glasses');
 
   const drawn = drawCards(state, HAND_DRAW_COUNT);
   state.phase = 'player';
 
   const nextIntent = getCurrentIntent(state);
-  if (state.enemy.broken) {
+  if (preWorkoutCrashedNow) {
+    state.statusMessage = 'PRE-WORKOUT CRASH! -1⚡ Energy this turn & shuffled "The Jitters" into Discard!';
+  } else if (state.enemy.broken) {
     state.statusMessage = `Turn ${state.turn} — ${state.enemy.stunName} All attacks deal 1.5× DMG!`;
+  } else if (tripleScoopTurn2) {
+    state.statusMessage = 'Turn 2 — TRIPLE-SCOOP PEAK! +1⚡ Energy & +4 ATK DMG (Crash next turn!)';
   } else if (bonusEnergy > 0) {
     state.statusMessage = `Turn ${state.turn} — Drama Queen energy (+${bonusEnergy}⚡)!`;
   } else if (hasTrait(state.hero, 'forgot_glasses')) {
@@ -811,7 +869,8 @@ export function startNextPlayerTurn(state) {
     state.statusMessage = `Turn ${state.turn} — ${state.enemy.shortName} telegraphs ${nextIntent.name} (${nextIntent.tag})!`;
   }
 
-  return [{ type: 'player_turn_started', drawnCount: drawn.length, bonusEnergy }];
+  events.push({ type: 'player_turn_started', drawnCount: drawn.length, bonusEnergy });
+  return events;
 }
 
 export function devForcePoiseBreak(state) {

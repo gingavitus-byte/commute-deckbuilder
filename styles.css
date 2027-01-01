@@ -943,19 +943,23 @@ body {
 .player-statuses {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-height: 19px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .status-pill {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 1.5px 6px;
+  padding: 1.5px 5px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
   text-shadow: 0 1.5px 2px var(--ink);
   box-shadow: 0 1.5px 0 rgba(19, 11, 30, 0.8);
 }
@@ -983,6 +987,127 @@ body {
   background: rgba(194, 104, 26, 0.86);
   border: 1.5px solid var(--horizon-gold);
   color: #fff6df;
+}
+
+/* Glowing Pre-Fight Ritual Combat Badge & Tap Tooltip */
+.ritual-pill {
+  cursor: pointer;
+  padding: 1.5px 6px;
+  background: linear-gradient(180deg, rgba(62, 197, 232, 0.34) 0%, rgba(28, 17, 48, 0.86) 100%);
+  border: 1.5px solid var(--cyan-bright);
+  color: #e9fbff;
+  box-shadow: 0 0 9px rgba(62, 197, 232, 0.55), 0 1.5px 0 rgba(19, 11, 30, 0.85);
+  animation: ritualGlowPulse 2.4s ease-in-out infinite;
+  white-space: nowrap;
+}
+
+.ritual-pill.tone-amber,
+.ritual-pill.tone-gold {
+  background: linear-gradient(180deg, rgba(232, 139, 58, 0.42) 0%, rgba(44, 18, 22, 0.88) 100%);
+  border-color: #f8d474;
+  color: #fff6d9;
+  box-shadow: 0 0 9px rgba(232, 139, 58, 0.55), 0 1.5px 0 rgba(19, 11, 30, 0.85);
+}
+
+.ritual-pill.tone-neon {
+  background: linear-gradient(180deg, rgba(244, 63, 158, 0.44) 0%, rgba(36, 14, 48, 0.88) 100%);
+  border-color: #ff77c8;
+  color: #ffe8f6;
+  box-shadow: 0 0 10px rgba(244, 63, 158, 0.6), 0 1.5px 0 rgba(19, 11, 30, 0.85);
+}
+
+.ritual-pill.tone-emerald {
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.36) 0%, rgba(16, 42, 34, 0.88) 100%);
+  border-color: #6ee7b7;
+  color: #e6fff5;
+  box-shadow: 0 0 9px rgba(52, 211, 153, 0.52), 0 1.5px 0 rgba(19, 11, 30, 0.85);
+}
+
+.ritual-pill.is-crashed {
+  background: linear-gradient(180deg, rgba(201, 54, 54, 0.85) 0%, rgba(45, 11, 18, 0.92) 100%);
+  border-color: #ff7a7a;
+  color: #ffecec;
+  box-shadow: 0 0 10px rgba(201, 54, 54, 0.72), 0 1.5px 0 rgba(19, 11, 30, 0.9);
+  animation: none;
+}
+
+.ritual-pill.is-spent {
+  opacity: 0.72;
+  animation: none;
+  box-shadow: 0 1.5px 0 rgba(19, 11, 30, 0.85);
+}
+
+.ritual-pill-icon {
+  font-size: 10px;
+  line-height: 1;
+}
+
+@keyframes ritualGlowPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
+.ritual-tooltip {
+  margin: 0 6px 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1.5px solid var(--bronze-bright);
+  background: rgba(18, 10, 31, 0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65), 0 0 12px rgba(62, 197, 232, 0.25);
+  color: var(--parchment);
+  pointer-events: auto;
+}
+
+.ritual-tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.ritual-tooltip-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.ritual-tooltip-name {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffdf8e;
+  letter-spacing: 0.03em;
+}
+
+.ritual-tooltip-state {
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(62, 197, 232, 0.2);
+  border: 1px solid var(--cyan);
+  color: #bdf4ff;
+}
+
+.ritual-tooltip-state.crashed {
+  background: rgba(201, 54, 54, 0.3);
+  border-color: #ff7a7a;
+  color: #ffd5d5;
+}
+
+.ritual-tooltip-state.spent {
+  background: rgba(154, 140, 178, 0.2);
+  border-color: rgba(154, 140, 178, 0.5);
+  color: var(--text-dim);
+}
+
+.ritual-tooltip-desc {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #e9e0f5;
 }
 
 /* Floating Semi-Transparent Crimson/Bronze End Turn Button */
@@ -3110,6 +3235,131 @@ button.intent-banner.intent-squintable {
   color: var(--text-dim);
   border-color: rgba(201, 155, 59, 0.3);
   cursor: not-allowed;
+}
+
+/* Home Sanctuary — Garage Gym Pre-Fight Rituals */
+.sanctuary-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(201, 155, 59, 0.38);
+}
+
+.sanctuary-subhead-title {
+  font-family: var(--font-serif);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8d474;
+}
+
+.sanctuary-subhead-note {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--cyan-bright);
+  letter-spacing: 0.03em;
+}
+
+.ritual-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ritual-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 10, 24, 0.64);
+  border: 1.5px solid rgba(201, 155, 59, 0.44);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.ritual-row.is-active {
+  background: linear-gradient(90deg, rgba(62, 197, 232, 0.16) 0%, rgba(28, 16, 46, 0.85) 100%);
+  border-color: var(--cyan-bright);
+  box-shadow: 0 0 11px rgba(62, 197, 232, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.ritual-icon-badge {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: linear-gradient(180deg, #3a2154 0%, #1d102d 100%);
+  border: 1.5px solid var(--bronze);
+  box-shadow: 0 1.5px 0 var(--ink);
+}
+
+.ritual-row.is-active .ritual-icon-badge {
+  border-color: var(--cyan-bright);
+  box-shadow: 0 0 8px rgba(62, 197, 232, 0.45), 0 1.5px 0 var(--ink);
+}
+
+.ritual-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ritual-name {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fff4d6;
+  line-height: 1.18;
+}
+
+.ritual-desc {
+  display: block;
+  margin-top: 1px;
+  font-size: 9.8px;
+  line-height: 1.25;
+  color: #d6c8eb;
+}
+
+.ritual-pick-btn {
+  flex: 0 0 auto;
+  min-width: 56px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+  background: linear-gradient(180deg, #f8d474 0%, #d49f38 68%, #a66c1d 100%);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 1.5px 0 var(--ink);
+}
+
+.ritual-pick-btn.is-active {
+  background: linear-gradient(180deg, #7be5ff 0%, #3ec5e8 70%, #1d8eb0 100%);
+  color: var(--ink);
+}
+
+.ritual-pick-btn:disabled:not(.is-active) {
+  background: #2f2342;
+  color: var(--text-dim);
+  border-color: rgba(201, 155, 59, 0.3);
+  cursor: not-allowed;
+}
+
+.mini-stat.ritual {
+  background: rgba(62, 197, 232, 0.18);
+  border-color: rgba(62, 197, 232, 0.65);
+  color: #c2f4ff;
 }
 
 .shrine-btn {

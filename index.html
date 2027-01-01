@@ -200,6 +200,15 @@
 
           <!-- Completely Transparent Floating Middle Player Bar & Conduit -->
           <div class="battlefield-bottom-overlay">
+            <div id="ritual-tooltip" class="ritual-tooltip hidden" role="tooltip" aria-live="polite">
+              <div class="ritual-tooltip-head">
+                <span id="ritual-tooltip-icon" class="ritual-tooltip-icon" aria-hidden="true">📼</span>
+                <strong id="ritual-tooltip-name" class="ritual-tooltip-name">Fresh 80s Mixtape</strong>
+                <span id="ritual-tooltip-state" class="ritual-tooltip-state">ACTIVE</span>
+              </div>
+              <p id="ritual-tooltip-desc" class="ritual-tooltip-desc">Next fight: +1 Energy &amp; +1 card drawn on Turn 1.</p>
+            </div>
+
             <div class="player-bar" aria-label="Player Status and Controls">
               <div id="energy-orb" class="energy-orb" aria-label="Arcane Energy Crystal">
                 <svg class="crystal-bg" viewBox="0 0 60 60" aria-hidden="true">
@@ -230,6 +239,10 @@
                   <span id="player-riposte-pill" class="status-pill riposte-pill hidden">
                     ↺ Counter ×<span id="player-riposte-count">1</span>
                   </span>
+                  <button id="player-ritual-pill" class="status-pill ritual-pill hidden" type="button" title="Tap for active Pre-Fight Ritual details" aria-expanded="false">
+                    <span id="player-ritual-icon" class="ritual-pill-icon" aria-hidden="true">📼</span>
+                    <span id="player-ritual-label">Mixtape</span>
+                  </button>
                   <span id="player-hero-tag" class="status-pill hero-name-pill">Dirk</span>
                 </div>
                 <div id="player-floats" class="float-layer player-float-layer" aria-hidden="true"></div>
