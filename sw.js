@@ -1,6 +1,6 @@
 // Flex of the Bloodline — Offline-First Service Worker (Cache-First for Local App Shell & Assets)
 
-const CACHE_NAME = 'flex-bloodline-v5';
+const CACHE_NAME = 'flex-bloodline-v6';
 
 const CORE_ASSETS = [
   './',
@@ -19,6 +19,9 @@ const CORE_ASSETS = [
   './src/portrait.js',
   './src/world.js',
   './assets/varek.jpg',
+  './assets/overlord_sultan.jpg',
+  './assets/overlord_chrome.jpg',
+  './assets/overlord_skull.jpg',
   './assets/goblins.jpg',
   './assets/bram.jpg',
   './assets/snively.jpg',

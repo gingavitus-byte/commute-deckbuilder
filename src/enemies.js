@@ -292,11 +292,50 @@ export function getOverlordIdentity(suburbName, weekKey, tier = 1, nemesisEntry 
   };
 }
 
+function pickOverlordPortrait(identity, suburbName) {
+  const name = String(identity.baseName || '').toLowerCase();
+  const faction = String(identity.faction || '').toLowerCase();
+  const sub = String(suburbName || '').toLowerCase();
+
+  if (
+    name.includes('velvet') ||
+    name.includes('sultan') ||
+    name.includes('barbaros') ||
+    sub === 'istanbul' ||
+    faction.includes('velvet') ||
+    faction.includes('corsair')
+  ) {
+    return './assets/overlord_sultan.jpg';
+  }
+  if (
+    name.includes('chrome') ||
+    name.includes('kazuma') ||
+    name.includes('neon') ||
+    sub === 'shinjuku' ||
+    faction.includes('yakuza')
+  ) {
+    return './assets/overlord_chrome.jpg';
+  }
+  if (
+    faction.includes('obsidian') ||
+    name.includes('malakor') ||
+    name.includes('drakus') ||
+    name.includes('gorgon') ||
+    name.includes('thrax') ||
+    name.includes('vexor')
+  ) {
+    return './assets/overlord_skull.jpg';
+  }
+  return './assets/varek.jpg';
+}
+
 export function buildOverlordConfig(suburbName, weekKey, tier = 1, nemesisEntry = null) {
   const tierMeta = getTierMeta(tier);
   const identity = getOverlordIdentity(suburbName, weekKey, tier, nemesisEntry);
+  const portrait = pickOverlordPortrait(identity, suburbName);
 
-  // Preserve exact Phase 1.5 Varek combat balance at Tier 1 (130 HP, 4 Poise, 4 iconic moves)
+  // Smooth early Turn 1 spike: cap Tier 1 opening Cleave at 16 DMG (18 DMG at Tier 2+)
+  const openingCleaveDmg = tier <= 1 ? 16 : 18;
   const hp = 130;
   const poise = 4 + tierMeta.extraPoise;
   const slainHeir = nemesisEntry?.active ? nemesisEntry.lastSlainName : null;
@@ -308,7 +347,7 @@ export function buildOverlordConfig(suburbName, weekKey, tier = 1, nemesisEntry 
     baseName: identity.baseName,
     suburb: suburbName,
     subtitle: `Tier ${tier} ${tierMeta.name} Overlord · ${identity.faction}`,
-    portrait: './assets/varek.jpg',
+    portrait,
     isOverlord: true,
     tier,
     tierMeta,
@@ -338,7 +377,7 @@ export function buildOverlordConfig(suburbName, weekKey, tier = 1, nemesisEntry 
         id: 'ego_fueled_cleave',
         name: 'Ego-Fueled Cleave',
         type: 'attack',
-        damage: 20,
+        damage: openingCleaveDmg,
         block: 0,
         strengthGain: 0,
         addsDazzled: false,

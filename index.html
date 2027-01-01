@@ -122,24 +122,31 @@
       </section>
 
       <!-- ================================================================ -->
-      <!-- VIEW 2: PROVENANCE WARDROBE (REGIONAL TROPHY COSMETICS)          -->
+      <!-- VIEW 2: HOME GARAGE GYM (UNMISSABLE 1-TAP TAB)                   -->
+      <!-- ================================================================ -->
+      <section id="view-gym" class="hub-view hidden" aria-label="Home Garage Gym">
+        <div id="gym-content" class="hub-scroll"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VIEW 3: PROVENANCE WARDROBE (REGIONAL TROPHY COSMETICS)          -->
       <!-- ================================================================ -->
       <section id="view-wardrobe" class="hub-view hidden" aria-label="Provenance Wardrobe">
         <div id="wardrobe-content" class="hub-scroll"></div>
       </section>
 
       <!-- ================================================================ -->
-      <!-- VIEW 3: PARCHMENT TERRITORY LEDGER (NO LIVE WALKING MAP)         -->
+      <!-- VIEW 4: PARCHMENT TERRITORY LEDGER (NO LIVE WALKING MAP)         -->
       <!-- ================================================================ -->
       <section id="view-ledger" class="hub-view hidden" aria-label="Parchment Territory Ledger">
         <div id="ledger-content" class="hub-scroll"></div>
       </section>
 
       <!-- ================================================================ -->
-      <!-- VIEW 4: TACTICAL COMBAT ARENA (PHASE 1.5 + PHASE 2 INTACT)       -->
+      <!-- VIEW 5: TACTICAL COMBAT ARENA (HERO VS BOSS FACE-OFF STAGE)      -->
       <!-- ================================================================ -->
       <div id="view-combat" class="combat-view hidden">
-        <!-- Slim Compact Top Boss HUD -->
+        <!-- Compact Top Boss HUD (2-line wrapping Boss Name + HP + Poise) -->
         <section class="boss-hud" aria-label="Enemy Status">
           <div class="boss-hud-row">
             <h1 id="combat-enemy-name" class="enemy-name">Varek, Overlord of Nambour</h1>
@@ -171,103 +178,111 @@
           </div>
         </section>
 
-        <!-- Expanded Boss/Enemy Arena (~58% height) with Floating Overlays -->
-        <section id="enemy-frame" class="boss-battlefield" aria-label="Combat Battlefield">
-          <img
-            id="enemy-portrait-img"
-            src="./assets/varek.jpg"
-            alt="Enemy Portrait"
-            class="enemy-portrait"
-            draggable="false"
-          />
-          <div class="battlefield-scrim" aria-hidden="true"></div>
-          <div class="bronze-rivets" aria-hidden="true">
+        <!-- Dedicated Visual Face-Off Stage (Hero Left vs. Boss Right, >= 200px tall) -->
+        <section id="enemy-frame" class="boss-battlefield combat-stage" aria-label="Hero vs Boss Face-Off Stage">
+          <div class="stage-sunset-bg" aria-hidden="true"></div>
+          <div class="stage-floor-line" aria-hidden="true"></div>
+          <div class="bronze-rivets stage-rivets" aria-hidden="true">
             <span class="rivet tl"></span>
             <span class="rivet tr"></span>
             <span class="rivet bl"></span>
             <span class="rivet br"></span>
           </div>
 
-          <!-- Floating Enemy Intent Pill -->
-          <div class="battlefield-top-overlay">
-            <button id="enemy-intent" class="intent-banner intent-attack" type="button" role="status" aria-live="polite">
-              <div class="intent-left">
-                <span id="intent-icon" class="intent-icon" aria-hidden="true"></span>
-                <div class="intent-copy">
-                  <span id="intent-kicker" class="intent-kicker">INTENT</span>
-                  <span id="intent-name" class="intent-name">Ego-Fueled Cleave</span>
-                </div>
+          <!-- Left Side: Hero Portrait + Compact HP / Block / Ritual Bar Underneath -->
+          <div class="stage-hero-col">
+            <div class="stage-hero-figure-wrap">
+              <button id="hero-hud-portrait" class="hero-stage-portrait" type="button" title="Inspect Hero Bloodline &amp; Look" aria-label="Current Hero Portrait"></button>
+              <div id="hero-callout" class="hero-callout hidden" aria-hidden="true">KEEP THE CHANGE!</div>
+              <div id="player-floats" class="float-layer player-float-layer" aria-hidden="true"></div>
+            </div>
+
+            <div class="stage-hero-vitals">
+              <div class="hp-track player-hp-track" role="progressbar" aria-label="Player Health" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60">
+                <div id="player-hp-trail" class="hp-trail" style="width: 100%"></div>
+                <div id="player-hp-fill" class="hp-fill player-hp-fill" style="width: 100%"></div>
+                <span id="player-hp-text" class="bar-label">60 / 60 HP</span>
               </div>
-              <div class="intent-right">
-                <span id="intent-value" class="intent-value">20 DMG</span>
-                <span id="intent-subtag" class="intent-subtag hidden"></span>
+              <div class="player-statuses">
+                <span id="player-block-pill" class="status-pill block-pill">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+                  </svg>
+                  <span id="player-block-text">0 Blk</span>
+                </span>
+                <span id="player-riposte-pill" class="status-pill riposte-pill hidden">
+                  ↺ ×<span id="player-riposte-count">1</span>
+                </span>
+                <button id="player-ritual-pill" class="status-pill ritual-pill hidden" type="button" title="Tap for active Pre-Fight Ritual details" aria-expanded="false">
+                  <span id="player-ritual-icon" class="ritual-pill-icon" aria-hidden="true">📼</span>
+                  <span id="player-ritual-label">Mixtape</span>
+                </button>
+                <span id="player-hero-tag" class="status-pill hero-name-pill">Dirk</span>
               </div>
-            </button>
-            <div id="enemy-broken-ribbon" class="enemy-broken-ribbon hidden">
-              STUNNED · 1.5× DMG
             </div>
           </div>
 
-          <!-- Hit-Flash, Poise Burst, Boss & Hero Comic Pop-Up Callouts & Floating Numbers -->
-          <div id="enemy-hit-flash" class="enemy-hit-flash" aria-hidden="true"></div>
-          <div id="poise-burst" class="poise-burst" aria-hidden="true"></div>
-          <div id="comic-callout" class="comic-callout hidden" aria-hidden="true">HUH?!</div>
-          <div id="hero-callout" class="hero-callout hidden" aria-hidden="true">KEEP THE CHANGE!</div>
-          <div id="enemy-floats" class="float-layer" aria-hidden="true"></div>
+          <!-- Center VS Badge -->
+          <span class="stage-vs-crest" aria-hidden="true">VS</span>
 
-          <!-- Completely Transparent Floating Middle Player Bar & Conduit -->
-          <div class="battlefield-bottom-overlay">
-            <div id="ritual-tooltip" class="ritual-tooltip hidden" role="tooltip" aria-live="polite">
-              <div class="ritual-tooltip-head">
-                <span id="ritual-tooltip-icon" class="ritual-tooltip-icon" aria-hidden="true">📼</span>
-                <strong id="ritual-tooltip-name" class="ritual-tooltip-name">Fresh 80s Mixtape</strong>
-                <span id="ritual-tooltip-state" class="ritual-tooltip-state">ACTIVE</span>
+          <!-- Right Side: Large Unmistakable Boss Portrait + Floating Intent Badge Above -->
+          <div class="stage-boss-col">
+            <div class="stage-boss-intent-wrap">
+              <button id="enemy-intent" class="intent-banner intent-attack" type="button" role="status" aria-live="polite">
+                <div class="intent-left">
+                  <span id="intent-icon" class="intent-icon" aria-hidden="true"></span>
+                  <div class="intent-copy">
+                    <span id="intent-kicker" class="intent-kicker">INTENT</span>
+                    <span id="intent-name" class="intent-name">Ego-Fueled Cleave</span>
+                  </div>
+                </div>
+                <div class="intent-right">
+                  <span id="intent-value" class="intent-value">16 DMG</span>
+                  <span id="intent-subtag" class="intent-subtag hidden"></span>
+                </div>
+              </button>
+              <div id="enemy-broken-ribbon" class="enemy-broken-ribbon hidden">
+                STUNNED · 1.5× DMG
               </div>
-              <p id="ritual-tooltip-desc" class="ritual-tooltip-desc">Next fight: +1 Energy &amp; +1 card drawn on Turn 1.</p>
             </div>
 
-            <div class="player-bar" aria-label="Player Status and Controls">
-              <div id="energy-orb" class="energy-orb" aria-label="Arcane Energy Crystal">
-                <svg class="crystal-bg" viewBox="0 0 60 60" aria-hidden="true">
-                  <polygon points="30,3 53,18 53,42 30,57 7,42 7,18" class="crystal-outer" />
-                  <polygon points="30,8 48,20 48,40 30,52 12,40 12,20" class="crystal-core" />
-                  <polygon points="30,8 48,20 30,29 12,20" class="crystal-shine" />
-                </svg>
-                <span class="energy-readout">
-                  <span id="energy-value" class="energy-value">3</span><span class="energy-max">/3</span>
-                </span>
-              </div>
+            <div class="stage-boss-art-frame">
+              <img
+                id="enemy-portrait-img"
+                src="./assets/varek.jpg"
+                alt="Enemy Portrait"
+                class="enemy-portrait"
+                draggable="false"
+              />
+              <div id="enemy-hit-flash" class="enemy-hit-flash" aria-hidden="true"></div>
+              <div id="poise-burst" class="poise-burst" aria-hidden="true"></div>
+              <div id="comic-callout" class="comic-callout hidden" aria-hidden="true">HUH?!</div>
+              <div id="enemy-floats" class="float-layer" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
 
-              <button id="hero-hud-portrait" class="hero-hud-portrait" type="button" title="Inspect Hero Bloodline & Look" aria-label="Current Hero Portrait"></button>
+        <!-- Slim Dedicated Action Strip OUTSIDE the Arena Art Box -->
+        <section class="combat-action-strip" aria-label="Energy, Combat Log, and End Turn">
+          <div id="ritual-tooltip" class="ritual-tooltip hidden" role="tooltip" aria-live="polite">
+            <div class="ritual-tooltip-head">
+              <span id="ritual-tooltip-icon" class="ritual-tooltip-icon" aria-hidden="true">📼</span>
+              <strong id="ritual-tooltip-name" class="ritual-tooltip-name">Fresh 80s Mixtape</strong>
+              <span id="ritual-tooltip-state" class="ritual-tooltip-state">ACTIVE</span>
+            </div>
+            <p id="ritual-tooltip-desc" class="ritual-tooltip-desc">Next fight: +1 Energy &amp; +1 card drawn on Turn 1.</p>
+          </div>
 
-              <div class="player-vitals">
-                <div class="hp-track player-hp-track" role="progressbar" aria-label="Player Health" aria-valuemin="0" aria-valuemax="60" aria-valuenow="60">
-                  <div id="player-hp-trail" class="hp-trail" style="width: 100%"></div>
-                  <div id="player-hp-fill" class="hp-fill player-hp-fill" style="width: 100%"></div>
-                  <span id="player-hp-text" class="bar-label">60 / 60 HP</span>
-                </div>
-                <div class="player-statuses">
-                  <span id="player-block-pill" class="status-pill block-pill">
-                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
-                    </svg>
-                    <span id="player-block-text">0 Block</span>
-                  </span>
-                  <span id="player-riposte-pill" class="status-pill riposte-pill hidden">
-                    ↺ Counter ×<span id="player-riposte-count">1</span>
-                  </span>
-                  <button id="player-ritual-pill" class="status-pill ritual-pill hidden" type="button" title="Tap for active Pre-Fight Ritual details" aria-expanded="false">
-                    <span id="player-ritual-icon" class="ritual-pill-icon" aria-hidden="true">📼</span>
-                    <span id="player-ritual-label">Mixtape</span>
-                  </button>
-                  <span id="player-hero-tag" class="status-pill hero-name-pill">Dirk</span>
-                </div>
-                <div id="player-floats" class="float-layer player-float-layer" aria-hidden="true"></div>
-              </div>
-
-              <button id="end-turn-btn" class="end-turn-btn" type="button">
-                <span class="end-turn-label">End Turn</span>
-              </button>
+          <div class="action-strip-row">
+            <div id="energy-orb" class="energy-orb" aria-label="Arcane Energy Crystal">
+              <svg class="crystal-bg" viewBox="0 0 60 60" aria-hidden="true">
+                <polygon points="30,3 53,18 53,42 30,57 7,42 7,18" class="crystal-outer" />
+                <polygon points="30,8 48,20 48,40 30,52 12,40 12,20" class="crystal-core" />
+                <polygon points="30,8 48,20 30,29 12,20" class="crystal-shine" />
+              </svg>
+              <span class="energy-readout">
+                <span id="energy-value" class="energy-value">3</span><span class="energy-max">/3</span>
+              </span>
             </div>
 
             <div id="conduit" class="conduit" aria-live="polite">
@@ -280,6 +295,10 @@
                 <button id="play-selected-btn" class="play-btn" type="button">PLAY</button>
               </div>
             </div>
+
+            <button id="end-turn-btn" class="end-turn-btn" type="button">
+              <span class="end-turn-label">End Turn</span>
+            </button>
           </div>
         </section>
 
@@ -288,33 +307,36 @@
           <div id="card-fan" class="card-fan"></div>
         </section>
 
-        <!-- Deck Pile Footer -->
+        <!-- Clean Single-Row Deck Pile Footer: DRAW 6 | DECK 14 | DISCARD 3 | EXH 2 -->
         <footer class="pile-footer">
           <button id="draw-pile-btn" class="pile-btn" type="button">
             <span class="pile-label">DRAW</span>
             <span id="draw-count" class="pile-count">10</span>
           </button>
 
-          <span id="deck-caption" class="gear-caption">14-CARD BRAWLER DECK</span>
+          <span id="deck-caption" class="gear-caption">DECK 14</span>
 
-          <div class="pile-right">
-            <button id="discard-pile-btn" class="pile-btn" type="button">
-              <span class="pile-label">DISCARD</span>
-              <span id="discard-count" class="pile-count">0</span>
-            </button>
-            <button id="exhaust-pile-btn" class="pile-btn exhaust-btn hidden" type="button">
-              <span class="pile-label">EXH</span>
-              <span id="exhaust-count" class="pile-count">0</span>
-            </button>
-          </div>
+          <button id="discard-pile-btn" class="pile-btn" type="button">
+            <span class="pile-label">DISCARD</span>
+            <span id="discard-count" class="pile-count">0</span>
+          </button>
+
+          <button id="exhaust-pile-btn" class="pile-btn exhaust-btn hidden" type="button">
+            <span class="pile-label">EXH</span>
+            <span id="exhaust-count" class="pile-count">0</span>
+          </button>
         </footer>
       </div>
 
-      <!-- Bottom Hub Navigation Tabs (Hidden During Combat) -->
+      <!-- Bottom Hub Navigation Bar (4 Tabs: ARRIVAL | GYM | WARDROBE | LEDGER) -->
       <nav id="hub-nav" class="hub-nav" aria-label="Main Navigation">
         <button id="tab-arrival" class="hub-tab active" type="button" data-tab="arrival">
           <span class="hub-tab-icon">⚡</span>
           <span class="hub-tab-label">Arrival</span>
+        </button>
+        <button id="tab-gym" class="hub-tab" type="button" data-tab="gym">
+          <span class="hub-tab-icon">🏋️</span>
+          <span class="hub-tab-label">Gym</span>
         </button>
         <button id="tab-wardrobe" class="hub-tab" type="button" data-tab="wardrobe">
           <span class="hub-tab-icon">🕶️</span>

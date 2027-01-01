@@ -129,15 +129,18 @@ const dom = {
   iconSoundOff: document.getElementById('icon-sound-off'),
 
   viewArrival: document.getElementById('view-arrival'),
+  viewGym: document.getElementById('view-gym'),
   viewWardrobe: document.getElementById('view-wardrobe'),
   viewLedger: document.getElementById('view-ledger'),
   viewCombat: document.getElementById('view-combat'),
   arrivalContent: document.getElementById('arrival-content'),
+  gymContent: document.getElementById('gym-content'),
   wardrobeContent: document.getElementById('wardrobe-content'),
   ledgerContent: document.getElementById('ledger-content'),
 
   hubNav: document.getElementById('hub-nav'),
   tabArrival: document.getElementById('tab-arrival'),
+  tabGym: document.getElementById('tab-gym'),
   tabWardrobe: document.getElementById('tab-wardrobe'),
   tabLedger: document.getElementById('tab-ledger'),
 
@@ -406,7 +409,7 @@ function renderTopBloodline() {
 
   if (dom.heroHudPortrait && hero.look) {
     const equippedKeys = getEquippedVisualKeys(world);
-    dom.heroHudPortrait.innerHTML = renderBrawlerSVG(hero.look, 'bust', equippedKeys);
+    dom.heroHudPortrait.innerHTML = renderBrawlerSVG(hero.look, 'full', equippedKeys, { transparentBg: true });
     dom.heroHudPortrait.setAttribute(
       'aria-label',
       `${hero.name} (${describeBrawlerLook(hero.look)})`
@@ -419,6 +422,7 @@ function setScreen(screenName) {
   const inCombat = screenName === 'combat';
 
   dom.viewArrival.classList.toggle('hidden', screenName !== 'arrival');
+  dom.viewGym.classList.toggle('hidden', screenName !== 'gym');
   dom.viewWardrobe.classList.toggle('hidden', screenName !== 'wardrobe');
   dom.viewLedger.classList.toggle('hidden', screenName !== 'ledger');
   dom.viewCombat.classList.toggle('hidden', !inCombat);
@@ -429,12 +433,13 @@ function setScreen(screenName) {
   dom.backArrivalBtn.classList.toggle('hidden', !inCombat);
   dom.devCombatRow.classList.toggle('hidden', !inCombat);
 
-  [dom.tabArrival, dom.tabWardrobe, dom.tabLedger].forEach((btn) => {
+  [dom.tabArrival, dom.tabGym, dom.tabWardrobe, dom.tabLedger].forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === screenName);
   });
 
   renderTopBloodline();
   if (screenName === 'arrival') renderArrivalScreen();
+  if (screenName === 'gym') renderGymScreen();
   if (screenName === 'wardrobe') renderWardrobeScreen();
   if (screenName === 'ledger') renderLedgerScreen();
   if (screenName === 'combat' && state) renderCombatAll();
@@ -481,72 +486,29 @@ function renderArrivalScreen() {
   let encounterCardHtml = '';
   if (isHome && enc.type === 'sanctuary') {
     const activeRitualObj = getPreFightRitual(hero.activeRitual);
-    const ritualsHtml = PRE_FIGHT_RITUALS.map((r) => {
-      const isSelected = hero.activeRitual === r.id;
-      const canAfford = r.cost === 0 || bloodline.gold >= r.cost;
-      const btnLabel = isSelected ? '✓ READY' : (r.cost === 0 ? 'FREE' : `${r.cost}G`);
-      return `
-        <div class="ritual-row${isSelected ? ' is-active' : ''}" data-ritual-id="${r.id}">
-          <span class="ritual-icon-badge" aria-hidden="true">${r.icon}</span>
-          <div class="ritual-info">
-            <span class="ritual-name">${r.name}</span>
-            <span class="ritual-desc">${r.desc}</span>
-          </div>
-          <button
-            type="button"
-            class="ritual-pick-btn${isSelected ? ' is-active' : ''}"
-            data-ritual-pick="${r.id}"
-            ${isSelected || !canAfford ? 'disabled' : ''}
-          >${btnLabel}</button>
-        </div>
-      `;
-    }).join('');
-
-    const gymHtml = GYM_UPGRADES.map((u) => {
-      const lvl = bloodline.gymUpgrades[u.id] || 0;
-      const maxed = lvl >= u.maxLevel;
-      const cost = getGymUpgradeCost(bloodline, u.id);
-      const canBuy = !maxed && bloodline.gold >= cost;
-      return `
-        <div class="gym-row">
-          <div class="gym-info">
-            <span class="gym-name">${u.name} <small>Lv ${lvl}/${u.maxLevel}</small></span>
-            <span class="gym-desc">${u.desc}</span>
-          </div>
-          <button type="button" class="gym-buy-btn" data-gym-buy="${u.id}" ${canBuy ? '' : 'disabled'}>
-            ${maxed ? 'MAX' : `${cost}G`}
-          </button>
-        </div>
-      `;
-    }).join('');
-
     encounterCardHtml = `
-      <div class="arrival-card sanctuary-card">
+      <div id="arrival-sanctuary-banner" class="arrival-card sanctuary-card sanctuary-banner-clickable" role="button" tabindex="0" aria-label="Open Home Garage Gym">
         <div class="bronze-rivets" aria-hidden="true">
           <span class="rivet tl"></span><span class="rivet tr"></span>
           <span class="rivet bl"></span><span class="rivet br"></span>
         </div>
-        <div class="arrival-kicker-row">
+        <div class="arrival-kicker-row sanctuary-kicker-safe">
           <span class="arrival-tag sanctuary-tag">🏠 HOME SANCTUARY</span>
           <span class="arrival-sub-tag">SAFE CAMP · NO AMBUSHES</span>
         </div>
         <h2 class="arrival-card-title">Garage Gym &amp; Recovery Camp</h2>
-        <p class="arrival-card-copy">Catch your breath, pick 1 Pre-Fight Ritual for your next brawl, or upgrade permanent garage gear.</p>
-        <button id="sanctuary-rest-btn" class="primary-cta-btn" type="button">
-          Rest &amp; Heal Full (${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · Clear ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}` : ''})
-        </button>
-
-        <div class="sanctuary-subhead">
-          <span class="sanctuary-subhead-title">🔥 Pre-Fight Rituals</span>
-          <span class="sanctuary-subhead-note">${activeRitualObj ? `${activeRitualObj.icon} ${activeRitualObj.shortName} Primed` : 'Pick 1 · Next Fight'}</span>
+        <p class="arrival-card-copy">
+          ${activeRitualObj ? `Primed: <strong>${activeRitualObj.icon} ${activeRitualObj.name}</strong> · ` : ''}
+          Tap anywhere to open Pre-Fight Rituals, Street Gear Loadout &amp; Bloodline Upgrades!
+        </p>
+        <div class="sanctuary-banner-actions">
+          <button id="sanctuary-open-gym-btn" class="primary-cta-btn" type="button">
+            🏋️ OPEN GARAGE GYM →
+          </button>
+          <button id="sanctuary-rest-btn" class="secondary-btn" type="button">
+            Rest Full (${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · Clear ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}` : ''})
+          </button>
         </div>
-        <div id="sanctuary-ritual-list" class="ritual-list">${ritualsHtml}</div>
-
-        <div class="sanctuary-subhead">
-          <span class="sanctuary-subhead-title">🏋️ Permanent Gym Upgrades</span>
-          <span class="sanctuary-subhead-note">Bloodline-Wide</span>
-        </div>
-        <div class="gym-list">${gymHtml}</div>
       </div>
     `;
   } else if (enc.type === 'ambush') {
@@ -757,8 +719,17 @@ function renderArrivalScreen() {
     renderArrivalScreen();
   });
 
-  document.getElementById('sanctuary-rest-btn')?.addEventListener('click', () => {
+  document.getElementById('arrival-sanctuary-banner')?.addEventListener('click', (e) => {
+    if (e.target.closest('#sanctuary-rest-btn')) return;
+    haptics.tap();
+    sfx.cardSelect();
+    setScreen('gym');
+  });
+
+  document.getElementById('sanctuary-rest-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
     const res = restAtSanctuary(bloodline);
+    haptics.tap();
     sfx.catchBreath();
     gpsToast = res.clearedScars > 0
       ? `Rested! Healed to ${res.healedTo} HP & cleared ${res.clearedScars} Scar card(s)!`
@@ -895,7 +866,198 @@ function renderArrivalScreen() {
 }
 
 // ============================================================================
-// SCREEN 2: REGIONAL TROPHY COSMETICS — THE PROVENANCE WARDROBE
+// SCREEN 2: HOME GARAGE GYM (1-TAP DEDICATED TAB)
+// ============================================================================
+function renderGymScreen() {
+  const hero = bloodline.currentHero;
+  const activeRitualObj = getPreFightRitual(hero.activeRitual);
+  const homeLabel = world.homeLabel || `${world.location.street}, ${world.location.suburb}`;
+
+  const ritualsHtml = PRE_FIGHT_RITUALS.map((r) => {
+    const isSelected = hero.activeRitual === r.id;
+    const canAfford = r.cost === 0 || bloodline.gold >= r.cost;
+    const btnLabel = isSelected ? '✓ READY' : (r.cost === 0 ? 'FREE' : `${r.cost}G`);
+    return `
+      <div class="ritual-row${isSelected ? ' is-active' : ''}" data-ritual-id="${r.id}">
+        <span class="ritual-icon-badge" aria-hidden="true">${r.icon}</span>
+        <div class="ritual-info">
+          <span class="ritual-name">${r.name}</span>
+          <span class="ritual-desc">${r.desc}</span>
+        </div>
+        <button
+          type="button"
+          class="ritual-pick-btn${isSelected ? ' is-active' : ''}"
+          data-ritual-pick="${r.id}"
+          ${isSelected || !canAfford ? 'disabled' : ''}
+        >${btnLabel}</button>
+      </div>
+    `;
+  }).join('');
+
+  const jabBonus = hero.cardUpgrades?.jabBonus || 0;
+  const coneBonus = hero.cardUpgrades?.coneBonus || 0;
+  const gearSlots = [
+    {
+      icon: '🥊',
+      slot: 'Knuckles',
+      name: 'Taped Fists',
+      cards: `2× One-Two Jab (${8 + jabBonus} dmg${jabBonus ? ` +${jabBonus}` : ''})`,
+    },
+    {
+      icon: '🪑',
+      slot: 'Heavy Prop',
+      name: 'Steel Folding Chair',
+      cards: '1× Folding Chair (18 dmg · 2 Poise · Exhaust)',
+    },
+    {
+      icon: '🛒',
+      slot: 'Heavy Prop',
+      name: 'Shopping Trolley',
+      cards: '1× Trolley Charge (12 dmg · 2–3 Poise · Exhaust)',
+    },
+    {
+      icon: '🚧',
+      slot: 'Off-Hand Prop',
+      name: 'Roadwork Cone',
+      cards: `2× Cone Block (${9 + coneBonus} Blk${coneBonus ? ` +${coneBonus}` : ''})`,
+    },
+    {
+      icon: '👟',
+      slot: 'Footwork',
+      name: 'Street High-Tops',
+      cards: '2× Bob & Weave (6 Blk · 8 Counter & 1 Poise)',
+    },
+    {
+      icon: '★',
+      slot: 'Signature Dirty Moves',
+      name: '5× Dirty Street Tricks',
+      cards: 'Throat Jab, Low Blow, Slap of Disrespect, Crow Peck, What’s That Behind You?',
+    },
+  ];
+
+  const gearHtml = gearSlots
+    .map(
+      (g) => `
+      <div class="gear-loadout-row">
+        <span class="gear-loadout-icon" aria-hidden="true">${g.icon}</span>
+        <div class="gear-loadout-info">
+          <span class="gear-loadout-name">${g.name} <small>${g.slot}</small></span>
+          <span class="gear-loadout-cards">${g.cards}</span>
+        </div>
+      </div>
+    `
+    )
+    .join('');
+
+  const gymHtml = GYM_UPGRADES.map((u) => {
+    const lvl = bloodline.gymUpgrades[u.id] || 0;
+    const maxed = lvl >= u.maxLevel;
+    const cost = getGymUpgradeCost(bloodline, u.id);
+    const canBuy = !maxed && bloodline.gold >= cost;
+    return `
+      <div class="gym-row">
+        <div class="gym-info">
+          <span class="gym-name">${u.name} <small>Lv ${lvl}/${u.maxLevel}</small></span>
+          <span class="gym-desc">${u.desc}</span>
+        </div>
+        <button type="button" class="gym-buy-btn" data-gym-buy="${u.id}" ${canBuy ? '' : 'disabled'}>
+          ${maxed ? 'MAX' : `${cost}G`}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  dom.gymContent.innerHTML = `
+    <div class="wardrobe-header">
+      <h1 class="screen-title">Home Garage Gym</h1>
+      <p class="screen-sub">Sanctuary Camp (${homeLabel}) · Rest, prime a Ritual, inspect Gear &amp; upgrade the Bloodline.</p>
+      ${gpsToast ? `<p class="gps-toast gym-toast">${gpsToast}</p>` : ''}
+    </div>
+
+    <div class="arrival-card sanctuary-card">
+      <div class="bronze-rivets" aria-hidden="true">
+        <span class="rivet tl"></span><span class="rivet tr"></span>
+        <span class="rivet bl"></span><span class="rivet br"></span>
+      </div>
+      <div class="arrival-kicker-row sanctuary-kicker-safe">
+        <span class="arrival-tag sanctuary-tag">🏠 RECOVERY CAMP</span>
+        <span class="arrival-sub-tag">${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · ${hero.scars} SCAR${hero.scars > 1 ? 'S' : ''}` : ' · NO SCARS'}</span>
+      </div>
+      <button id="gym-rest-btn" class="primary-cta-btn" type="button">
+        Rest &amp; Heal Full (${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · Clear ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}` : ''})
+      </button>
+
+      <div class="sanctuary-subhead">
+        <span class="sanctuary-subhead-title">🔥 Pre-Fight Rituals</span>
+        <span class="sanctuary-subhead-note">${activeRitualObj ? `${activeRitualObj.icon} ${activeRitualObj.shortName} Primed` : 'Pick 1 · Next Fight'}</span>
+      </div>
+      <div id="sanctuary-ritual-list" class="ritual-list">${ritualsHtml}</div>
+
+      <div class="sanctuary-subhead">
+        <span class="sanctuary-subhead-title">🏋️ Permanent Bloodline Upgrades</span>
+        <span class="sanctuary-subhead-note">💰 ${bloodline.gold}G Treasury</span>
+      </div>
+      <div class="gym-list">${gymHtml}</div>
+
+      <div class="sanctuary-subhead">
+        <span class="sanctuary-subhead-title">🥊 Street Gear Loadout</span>
+        <span class="sanctuary-subhead-note">14-Card Brawler Deck</span>
+      </div>
+      <div class="gear-loadout-list">${gearHtml}</div>
+    </div>
+  `;
+
+  document.getElementById('gym-rest-btn')?.addEventListener('click', () => {
+    const res = restAtSanctuary(bloodline);
+    haptics.tap();
+    sfx.catchBreath();
+    gpsToast = res.clearedScars > 0
+      ? `Rested! Healed to ${res.healedTo} HP & cleared ${res.clearedScars} Scar card(s)!`
+      : `Rested at Garage Gym! Full ${res.healedTo} HP.`;
+    renderTopBloodline();
+    renderGymScreen();
+  });
+
+  dom.gymContent.querySelectorAll('[data-ritual-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = selectPreFightRitual(bloodline, btn.dataset.ritualPick);
+      if (res.ok) {
+        haptics.tap();
+        if (res.ritual.id === 'mixtape') {
+          sfx.mixtapeHype();
+        } else {
+          sfx.ritualActivate();
+        }
+        const extras = [];
+        if (res.clearedScars > 0) extras.push(`cleared ${res.clearedScars} Scar(s)`);
+        if (res.healedAmount > 0) extras.push(`+${res.healedAmount} HP`);
+        const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
+        gpsToast = `${res.ritual.icon} ${res.ritual.name} primed for your next fight!${suffix}`;
+        renderTopBloodline();
+        renderGymScreen();
+      } else if (res.reason) {
+        gpsToast = res.reason;
+        renderGymScreen();
+      }
+    });
+  });
+
+  dom.gymContent.querySelectorAll('[data-gym-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = buyGymUpgrade(bloodline, btn.dataset.gymBuy);
+      if (res.ok) {
+        haptics.tap();
+        sfx.coinSteal();
+        gpsToast = `Garage Gym upgraded to Lv ${res.newLevel}!`;
+        renderTopBloodline();
+        renderGymScreen();
+      }
+    });
+  });
+}
+
+// ============================================================================
+// SCREEN 3: REGIONAL TROPHY COSMETICS — THE PROVENANCE WARDROBE
 // ============================================================================
 function renderWardrobeScreen() {
   const hero = bloodline.currentHero;
@@ -1232,7 +1394,7 @@ function renderPlayer() {
   dom.playerHpTrack.setAttribute('aria-valuenow', String(player.hp));
 
   const ritual = getPreFightRitual(state.activeRitual);
-  dom.playerBlockText.textContent = ritual ? `${player.block} Blk` : `${player.block} Block`;
+  dom.playerBlockText.textContent = `${player.block} Blk`;
   dom.playerBlockPill.classList.toggle('has-block', player.block > 0);
 
   dom.playerRipostePill.classList.toggle('hidden', player.riposteStacks <= 0);
@@ -1289,8 +1451,8 @@ function renderPlayer() {
     ritualTooltipOpen = false;
   }
 
-  // Keep player status strip single-line & crisp on 390px: hide hero name pill while Ritual badge is shown (hero portrait is right beside it)
-  dom.playerHeroTag.classList.toggle('hidden', Boolean(ritual));
+  // Hero first name renders cleanly without clipping in the dedicated Hero Stage vitals strip
+  dom.playerHeroTag.classList.remove('hidden');
 
   const isPlayerTurn = state.phase === 'player';
   dom.endTurnBtn.disabled = !isPlayerTurn;
@@ -1433,7 +1595,7 @@ function renderPiles() {
   dom.discardCount.textContent = String(state.discardPile.length);
   dom.exhaustCount.textContent = String(state.exhaustPile.length);
   dom.exhaustPileBtn.classList.toggle('hidden', state.exhaustPile.length === 0);
-  dom.deckCaption.textContent = `${totalDeckSize}-CARD BRAWLER DECK`;
+  dom.deckCaption.textContent = `DECK ${totalDeckSize}`;
 }
 
 function handleOutcomePersistence() {
@@ -1607,7 +1769,7 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
       <div class="heir-card-layout">
         <div class="heir-portrait-col">
           <div class="heir-portrait-frame">
-            ${renderBrawlerSVG(heir.look, 'full', equippedKeys)}
+            ${renderBrawlerSVG(heir.look, 'full', [])}
           </div>
           <span class="heir-look-tag">${describeBrawlerLook(heir.look)}</span>
         </div>
@@ -2039,8 +2201,9 @@ function openPileModal(title, note, cards, sortAlpha = false) {
 // ============================================================================
 // GLOBAL EVENT LISTENERS & DEBUG GPS BAR
 // ============================================================================
-[dom.tabArrival, dom.tabWardrobe, dom.tabLedger].forEach((btn) => {
+[dom.tabArrival, dom.tabGym, dom.tabWardrobe, dom.tabLedger].forEach((btn) => {
   btn.addEventListener('click', () => {
+    haptics.tap();
     sfx.cardSelect();
     setScreen(btn.dataset.tab);
   });
@@ -2084,9 +2247,14 @@ dom.muteBtn.addEventListener('click', () => {
   if (!sfx.muted) sfx.cardSelect();
 });
 
-dom.devToggle.addEventListener('click', () => {
+dom.devToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
   const closed = dom.devBar.classList.toggle('hidden');
   dom.devToggle.setAttribute('aria-expanded', String(!closed));
+});
+
+dom.devBar.addEventListener('click', (e) => {
+  e.stopPropagation();
 });
 
 // Debug GPS Spoofing & World Actions
@@ -2306,6 +2474,10 @@ dom.bloodlineModal.addEventListener('click', (e) => {
 });
 
 dom.battleShell.addEventListener('click', () => {
+  if (!dom.devBar.classList.contains('hidden')) {
+    dom.devBar.classList.add('hidden');
+    dom.devToggle.setAttribute('aria-expanded', 'false');
+  }
   if (state && state.selectedUid) {
     state.selectedUid = null;
     renderConduit();
