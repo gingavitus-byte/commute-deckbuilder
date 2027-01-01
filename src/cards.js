@@ -462,7 +462,7 @@ export const CARD_DEFINITIONS = {
     },
   },
 
-  // Status card shuffled by Varek's "Over-Oiled Lariat"
+  // Status card shuffled by an Overlord's "Over-Oiled Lariat"
   dazzled: {
     id: 'dazzled',
     name: 'Dazzled',
