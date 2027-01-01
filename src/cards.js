@@ -31,7 +31,8 @@ export const CARD_DEFINITIONS = {
       <path d="M7 20H11M6 26H10" stroke-width="1.8" opacity="0.75"/>
     </svg>`,
     describe(ctx) {
-      return `Deal ${renderDmg(this.damage, ctx)} dmg.`;
+      const extra = ctx.jabBonus || 0;
+      return `Deal ${renderDmg(this.damage + extra, ctx)} dmg.`;
     },
   },
 
@@ -81,8 +82,10 @@ export const CARD_DEFINITIONS = {
       <path d="M18.5 18H29.5M16.5 26H31.5" stroke-width="2.6"/>
       <rect x="9" y="35" width="30" height="4.5" rx="1.5" fill="currentColor" fill-opacity="0.28"/>
     </svg>`,
-    describe() {
-      return `Gain <strong class="val-block">${this.block}</strong> Block.`;
+    describe(ctx = {}) {
+      const total = this.block + (ctx.coneBonus || 0);
+      const cls = ctx.coneBonus ? 'val-boost' : 'val-block';
+      return `Gain <strong class="${cls}">${total}</strong> Block.`;
     },
   },
 
@@ -296,6 +299,58 @@ export const CARD_DEFINITIONS = {
     </svg>`,
     describe(ctx) {
       return `Deal ${renderDmg(this.damage, ctx)} dmg. Apply <strong class="val-sig">Blind</strong> (-50% next atk).`;
+    },
+  },
+
+  // Unplayable Scar card added when retreating from a lost Street Ambush (cleared at Home Sanctuary)
+  scar: {
+    id: 'scar',
+    name: 'Street Scar',
+    cost: 0,
+    unplayable: true,
+    type: 'scar',
+    signature: false,
+    gearSlot: 'Scar',
+    gearName: 'Rest at Sanctuary',
+    numeral: '✕',
+    damage: 0,
+    block: 0,
+    poiseBreak: 0,
+    exhaust: false,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 16L36 32M15 34L34 13" stroke-width="3.2"/>
+      <path d="M20 17L23 22M25 26L28 31M29 19L24 22" stroke-width="1.8"/>
+    </svg>`,
+    describe() {
+      return `<strong class="val-dmg">Unplayable.</strong><br>Rest at Sanctuary to heal.`;
+    },
+  },
+
+  // Temporary 1-fight Scroll Card bought from Traveling Merchant
+  pocket_sand_scroll: {
+    id: 'pocket_sand_scroll',
+    name: 'Pocket Sand!',
+    cost: 0,
+    type: 'attack',
+    signature: true,
+    gearSlot: 'Scroll',
+    gearName: 'Merchant Scroll',
+    numeral: '★',
+    damage: 4,
+    block: 0,
+    poiseBreak: 1,
+    appliesBlind: true,
+    exhaust: true,
+    icon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 32C15 24 22 22 29 22" stroke-width="2.6"/>
+      <circle cx="32" cy="16" r="2.2" fill="currentColor"/>
+      <circle cx="38" cy="21" r="2.4" fill="currentColor"/>
+      <circle cx="35" cy="29" r="2" fill="currentColor"/>
+      <circle cx="27" cy="13" r="1.6" fill="currentColor"/>
+      <circle cx="40" cy="13" r="1.6" fill="currentColor"/>
+    </svg>`,
+    describe(ctx) {
+      return `Deal ${renderDmg(this.damage, ctx)}, <strong class="val-sig">Blind</strong> &amp; <strong class="val-poise">1</strong> Poise. <span class="kw-exhaust">Exhaust</span>`;
     },
   },
 

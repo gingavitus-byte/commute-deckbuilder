@@ -254,18 +254,119 @@ function renderBottoms(look) {
   `;
 }
 
+function renderCosmeticBack(equippedIds) {
+  const ink = '#130b1e';
+  let out = '';
+
+  if (equippedIds.includes('bosphorus_corsair_coat')) {
+    // Ornate crimson & antique-gold Bosphorus Corsair Coat billowing dramatically behind shoulders!
+    out += `
+      <path d="M26 54 C14 78 10 116 14 146 L42 138 L78 138 L106 146 C110 116 106 78 94 54 Z"
+        fill="#7f1b24" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M26 54 C18 82 16 114 19 142" fill="none" stroke="#f2cc72" stroke-width="2.4"/>
+      <path d="M94 54 C102 82 104 114 101 142" fill="none" stroke="#f2cc72" stroke-width="2.4"/>
+    `;
+  } else if (equippedIds.includes('coastal_storm_cape')) {
+    // Billowing ocean-blue & gold Coastal Storm-Cape!
+    out += `
+      <path d="M28 54 C16 80 12 114 18 144 L60 134 L102 144 C108 114 104 80 92 54 Z"
+        fill="#1e5e8c" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M21 138 Q60 128 99 138" fill="none" stroke="#3ec5e8" stroke-width="2.6"/>
+    `;
+  }
+
+  return out;
+}
+
+function renderCosmeticTorso(equippedIds) {
+  const ink = '#130b1e';
+  let out = '';
+
+  if (equippedIds.includes('bosphorus_corsair_coat')) {
+    // Gold-trimmed Corsair Coat lapels & bronze shoulder epaulets draped over their gym tank!
+    out += `
+      <path d="M32 54 L46 51 L49 92 L34 94 Z" fill="#a8202c" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M88 54 L74 51 L71 92 L86 94 Z" fill="#a8202c" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M45 52 L48 91 M75 52 L72 91" stroke="#f2cc72" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="28" y="51" width="16" height="6" rx="2.5" fill="#e5b84b" stroke="${ink}" stroke-width="1.8"/>
+      <rect x="76" y="51" width="16" height="6" rx="2.5" fill="#e5b84b" stroke="${ink}" stroke-width="1.8"/>
+    `;
+  }
+
+  if (equippedIds.includes('valley_brawler_belt')) {
+    // Gleaming Championship Gold Valley Brawler's Belt!
+    out += `
+      <rect x="37" y="89" width="46" height="11" rx="2.5" fill="#1c1228" stroke="${ink}" stroke-width="2.3"/>
+      <polygon points="60,86 73,94.5 60,103 47,94.5" fill="#ffd93b" stroke="${ink}" stroke-width="2.2"/>
+      <circle cx="60" cy="94.5" r="3" fill="#3ec5e8" stroke="${ink}" stroke-width="1.4"/>
+    `;
+  }
+
+  return out;
+}
+
+function renderCosmeticHead(equippedIds) {
+  const ink = '#130b1e';
+  let out = '';
+
+  if (equippedIds.includes('suburban_king_sweatband')) {
+    // Jeweled Antique-Gold Suburban King's Crown-Sweatband!
+    out += `
+      <path d="M39 20 L44 10 L52 17 L60 7 L68 17 L76 10 L81 20 L81 26 Q60 22 39 26 Z"
+        fill="#f2cc72" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="60" cy="18" r="2.6" fill="#3ec5e8" stroke="${ink}" stroke-width="1.3"/>
+    `;
+  }
+
+  if (equippedIds.includes('hinterland_shades_hat')) {
+    // Nambour: Retro 80s Neon Wraparound Sun-Shades + Wide-Brim Australian Bush Cane Hat!
+    out += `
+      <ellipse cx="60" cy="20" rx="34" ry="6.5" fill="#c99b3b" stroke="${ink}" stroke-width="2.4"/>
+      <path d="M40 19 C41 8 51 5 60 6 C69 5 79 8 80 19 Q60 23 40 19 Z"
+        fill="#d9ad4c" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M41 18 Q60 21 79 18" fill="none" stroke="#c93636" stroke-width="3"/>
+      <!-- Retro 80s Neon Wraparound Shades -->
+      <path d="M42 32 H78 L75 40 H62 L60 36 L58 40 H45 Z"
+        fill="#130b1e" stroke="#ff3ea5" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M46 34 H55 M65 34 H74" stroke="#3ec5e8" stroke-width="2" stroke-linecap="round"/>
+    `;
+  }
+
+  if (equippedIds.includes('neon_oni_mask')) {
+    // Shinjuku: Glowing Cyber-Oni Mask worn over the brawler's face/headband!
+    out += `
+      <!-- Glowing Neon Oni Horns -->
+      <path d="M44 24 L34 9 L50 18 Z" fill="#ff3ea5" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M76 24 L86 9 L70 18 Z" fill="#ff3ea5" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
+      <!-- Cyber-Oni Faceplate -->
+      <path d="M41 26 C41 19 79 19 79 26 L77 45 C72 52 48 52 43 45 Z"
+        fill="#1c1530" stroke="#3ec5e8" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Fierce Glowing Cyan Eyes -->
+      <polygon points="46,32 57,35 48,38" fill="#3ec5e8"/>
+      <polygon points="74,32 63,35 72,38" fill="#3ec5e8"/>
+      <!-- Oni Fangs -->
+      <path d="M49 44 H71 M52 44 L54 40 L56 44 M64 44 L66 40 L68 44"
+        fill="#fff6e4" stroke="#ff3ea5" stroke-width="1.6" stroke-linejoin="round"/>
+    `;
+  }
+
+  return out;
+}
+
 let portraitSeq = 1;
 
 /**
  * Generates a bold-outline 1980s Golden-Era Bodybuilding Street Brawler SVG portrait.
  * @param {object} look - Rolled brawler appearance from rollBrawlerLook()
- * @param {'full'|'bust'} mode - 'full' for Heir Selection & Ledger, 'bust' for compact Combat HUD
+ * @param {'full'|'bust'} mode - 'full' for Heir Selection, Wardrobe & Ledger, 'bust' for compact Combat HUD
+ * @param {string[]} equippedCosmetics - Array of equipped Regional Trophy Cosmetic visual keys
  */
-export function renderBrawlerSVG(look, mode = 'full') {
+export function renderBrawlerSVG(look, mode = 'full', equippedCosmetics = []) {
   const uid = `b_${portraitSeq++}`;
   const ink = '#130b1e';
   const { skin, accent, mustache, gender } = look;
-  const viewBox = mode === 'bust' ? '12 4 96 90' : '0 0 120 158';
+  const viewBox = mode === 'bust' ? '12 2 96 92' : '0 0 120 158';
+  const cosmetics = Array.isArray(equippedCosmetics) ? equippedCosmetics : [];
 
   const facialHair = mustache
     ? `<path d="M49 42 C53 38 58 39 60 41 C62 39 67 38 71 42 C67 45 63 44 60 43 C57 44 53 45 49 42 Z"
@@ -296,23 +397,23 @@ export function renderBrawlerSVG(look, mode = 'full') {
       <circle cx="60" cy="64" r="46" fill="#e88b3a" opacity="0.22"/>
       <path d="M0 128 H120 V158 H0 Z" fill="#1c122e" opacity="0.72"/>
 
+      <!-- Back Cosmetic Layer (Corsair Coat / Coastal Storm-Cape) -->
+      ${renderCosmeticBack(cosmetics)}
+
       <!-- Back Hair Layer -->
       ${renderHairBack(look)}
 
       <!-- Muscular Legs + Scrunched Neon Legwarmers + Striped Tube Socks + High-Top Sneakers -->
       <g>
-        <!-- Quads -->
         <path d="M41 112 L37 134 L54 134 L57 112 Z" fill="${skin.base}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
         <path d="M63 112 L66 134 L83 134 L79 112 Z" fill="${skin.base}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
         <path d="M45 117 L44 128 M75 117 L76 128" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round"/>
 
-        <!-- Striped Tube Socks peeking above legwarmers -->
         <rect x="37" y="124" width="16" height="8" fill="#ffffff" stroke="${ink}" stroke-width="2"/>
         <path d="M38 127 H52" stroke="${accent.base}" stroke-width="2"/>
         <rect x="67" y="124" width="16" height="8" fill="#ffffff" stroke="${ink}" stroke-width="2"/>
         <path d="M68 127 H82" stroke="${accent.base}" stroke-width="2"/>
 
-        <!-- Bright Scrunched Neon Legwarmers -->
         <path d="M35 130 C33 134 36 138 34 143 H55 C54 138 56 134 54 130 Z"
           fill="${accent.base}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
         <path d="M36 135 Q45 137 54 135 M35 140 Q45 142 54 140" fill="none" stroke="${accent.shade}" stroke-width="1.8"/>
@@ -321,7 +422,6 @@ export function renderBrawlerSVG(look, mode = 'full') {
           fill="${accent.base}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
         <path d="M66 135 Q75 137 84 135 M66 140 Q75 142 85 140" fill="none" stroke="${accent.shade}" stroke-width="1.8"/>
 
-        <!-- 80s High-Top Sneakers -->
         <path d="M34 143 H55 L56 153 H28 C28 148 31 145 34 143 Z" fill="#fffaf0" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
         <path d="M29 150 H55" stroke="${accent.base}" stroke-width="2.2"/>
         <path d="M65 143 H86 C89 145 92 148 92 153 H64 Z" fill="#fffaf0" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
@@ -330,29 +430,21 @@ export function renderBrawlerSVG(look, mode = 'full') {
 
       <!-- Hyper-Muscular Flexed Arms + Striped Wristbands + Taped Fists (ZERO bladed weapons) -->
       <g>
-        <!-- Left Arm (flexed double-bicep power pose!) -->
         <path d="M38 58 C24 55 15 62 15 74 C15 84 23 89 31 85 L34 73 L41 72 Z"
           fill="${skin.base}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
         <path d="M22 62 C18 67 19 76 24 80" fill="none" stroke="${skin.shade}" stroke-width="2" stroke-linecap="round"/>
-        <!-- Left Forearm rising into Taped Fist -->
         <path d="M16 74 L12 52 L24 51 L27 72 Z" fill="${skin.base}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-        <!-- Striped Wristband -->
         <rect x="11.5" y="53" width="13.5" height="7" rx="1.5" fill="#ffffff" stroke="${ink}" stroke-width="2"/>
         <path d="M12.5 56.5 H24" stroke="${accent.base}" stroke-width="2.2"/>
-        <!-- Taped Fist -->
         <rect x="10" y="40" width="16" height="14" rx="4" fill="#f7f1e3" stroke="${ink}" stroke-width="2.4"/>
         <path d="M14 41 V47 M18 41 V47 M22 41 V47 M11 49 H25" stroke="#bfb29a" stroke-width="1.5"/>
 
-        <!-- Right Arm (flexed double-bicep power pose!) -->
         <path d="M82 58 C96 55 105 62 105 74 C105 84 97 89 89 85 L86 73 L79 72 Z"
           fill="${skin.base}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
         <path d="M98 62 C102 67 101 76 96 80" fill="none" stroke="${skin.shade}" stroke-width="2" stroke-linecap="round"/>
-        <!-- Right Forearm rising into Taped Fist -->
         <path d="M104 74 L108 52 L96 51 L93 72 Z" fill="${skin.base}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-        <!-- Striped Wristband -->
         <rect x="95" y="53" width="13.5" height="7" rx="1.5" fill="#ffffff" stroke="${ink}" stroke-width="2"/>
         <path d="M96 56.5 H107.5" stroke="${accent.base}" stroke-width="2.2"/>
-        <!-- Taped Fist -->
         <rect x="94" y="40" width="16" height="14" rx="4" fill="#f7f1e3" stroke="${ink}" stroke-width="2.4"/>
         <path d="M98 41 V47 M102 41 V47 M106 41 V47 M95 49 H109" stroke="#bfb29a" stroke-width="1.5"/>
       </g>
@@ -360,7 +452,6 @@ export function renderBrawlerSVG(look, mode = 'full') {
       <!-- Trapezius, Neck, Massive Torso & Carved Abs -->
       <path d="M46 53 L52 45 H68 L74 53 L86 58 L81 96 H39 L34 58 Z"
         fill="${skin.base}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
-      <!-- Pecs & 6-Pack Cel Shading -->
       <path d="M44 68 Q52 72 59 68 M61 68 Q68 72 76 68 M60 66 V90 M51 77 H69 M52 84 H68"
         fill="none" stroke="${skin.shade}" stroke-width="1.9" stroke-linecap="round"/>
 
@@ -370,10 +461,10 @@ export function renderBrawlerSVG(look, mode = 'full') {
       <circle cx="83" cy="61" r="10.5" fill="${skin.base}" stroke="${ink}" stroke-width="2.5"/>
       <path d="M79 56 Q84 53 88 57" fill="none" stroke="${skin.hi}" stroke-width="2" stroke-linecap="round"/>
 
-      <!-- Top Outfit (Fishnet Crop Top / Stringer Singlet / Cut-off Tank / Neon Leotard) -->
+      <!-- Top Outfit -->
       ${renderTop(look, uid)}
 
-      <!-- Bottoms (Dolphin Shorts with White Trim / High-Cut Leotard) -->
+      <!-- Bottoms -->
       ${renderBottoms(look)}
 
       <!-- Thick Leather Weightlifting Belt with Antique Bronze Buckle -->
@@ -381,16 +472,21 @@ export function renderBrawlerSVG(look, mode = 'full') {
       <rect x="53" y="89" width="14" height="11" rx="2" fill="#e5b84b" stroke="${ink}" stroke-width="2.1"/>
       <rect x="57" y="92" width="6" height="5" rx="1" fill="#4f2c1a"/>
 
+      <!-- Draped Regional Cosmetics Over Torso (Corsair Coat Lapels / Championship Belt) -->
+      ${renderCosmeticTorso(cosmetics)}
+
       <!-- Heroic Chiseled Head & Jawline -->
       <path d="M42 25 C42 15 78 15 78 25 L77 39 C77 47 68 51 60 51 C52 51 43 47 43 39 Z"
         fill="${skin.base}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
-      <!-- Jaw & Nose Cel-Shading -->
       <path d="M59 35 L61 39 H58" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round"/>
       ${eyeDetails}
       ${facialHair}
 
       <!-- Front Hair & Sweatband / Neon Bandana -->
       ${renderHairFrontAndHeadgear(look)}
+
+      <!-- Head/Face Regional Cosmetics (Neon Oni Mask / Hinterland Sun-Shades & Cane Hat / King Sweatband) -->
+      ${renderCosmeticHead(cosmetics)}
     </svg>
   `;
 }

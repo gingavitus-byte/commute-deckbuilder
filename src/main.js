@@ -1,15 +1,23 @@
-// Phase 2 UI Controller — Bloodlines, 10 Chaotic Heir Traits, Heir Selection & Street Brawler Combat
+// Phase 3 Controller: Arrival-First GPS, Weekly Escalation, Nemesis Memory,
+// Provenance Wardrobe, Parchment Territory Ledger + Full Phase 1/2 Combat & Bloodlines
 
 import { sfx } from './audio.js';
 import {
   addStolenGold,
+  buyGymUpgrade,
   crownHeir,
   generateHeirCandidates,
+  getGymUpgradeCost,
+  getHeroMaxHp,
+  GYM_UPGRADES,
   hasTrait,
   HEIR_TRAITS,
   loadBloodline,
   recordHeroDeath,
+  recordStreetAmbushLoss,
   recordVictory,
+  restAtSanctuary,
+  saveBloodline,
   toRoman,
 } from './bloodline.js';
 import {
@@ -27,7 +35,30 @@ import {
   resolveEnemyAction,
   startNextPlayerTurn,
 } from './combat.js';
+import { getTierMeta, STREET_MISFITS } from './enemies.js';
 import { describeBrawlerLook, renderBrawlerSVG } from './portrait.js';
+import {
+  detectRealLocation,
+  ensureTerritory,
+  formatDurationShort,
+  getActiveNemesis,
+  getActiveOverlordPreview,
+  getCellCooldownRemainingMs,
+  getCurrentWeekKey,
+  getEquippedVisualKeys,
+  getNextMondayResetLabel,
+  getSuburbOverlordSummary,
+  isSuburbSecured,
+  loadWorld,
+  markCellVisited,
+  recordNemesisKill,
+  resolveOverlordVictoryInWorld,
+  rollArrivalEncounter,
+  saveWorld,
+  spoofWorldLocation,
+  toggleCosmeticEquip,
+  triggerWeeklyBossWipe,
+} from './world.js';
 
 const INTENT_ICONS = {
   attack: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -57,23 +88,50 @@ const INTENT_ICONS = {
 const dom = {
   battleShell: document.getElementById('battle-shell'),
   turnBadge: document.getElementById('turn-badge'),
+  gpsRefreshBtn: document.getElementById('gps-refresh-btn'),
+  backArrivalBtn: document.getElementById('back-arrival-btn'),
   bloodlineBtn: document.getElementById('bloodline-btn'),
   heroGenBadge: document.getElementById('hero-gen-badge'),
   heroTraitIcons: document.getElementById('hero-trait-icons'),
   goldBadge: document.getElementById('gold-badge'),
+
   devToggle: document.getElementById('dev-toggle'),
   devBar: document.getElementById('dev-bar'),
+  devCombatRow: document.getElementById('dev-combat-row'),
+  devGpsNambour: document.getElementById('dev-gps-nambour'),
+  devGpsShinjuku: document.getElementById('dev-gps-shinjuku'),
+  devGpsIstanbul: document.getElementById('dev-gps-istanbul'),
+  devGpsRandom: document.getElementById('dev-gps-random'),
+  devForceEncounter: document.getElementById('dev-force-encounter'),
+  devGrantIntel: document.getElementById('dev-grant-intel'),
+  devWeeklyWipe: document.getElementById('dev-weekly-wipe'),
   devHeirs: document.getElementById('dev-heirs'),
   devBreakPoise: document.getElementById('dev-break-poise'),
   devEnrage: document.getElementById('dev-enrage'),
   devEnergy: document.getElementById('dev-energy'),
   devWin: document.getElementById('dev-win'),
   devLose: document.getElementById('dev-lose'),
+
   muteBtn: document.getElementById('mute-btn'),
   iconSoundOn: document.getElementById('icon-sound-on'),
   iconSoundOff: document.getElementById('icon-sound-off'),
-  resetBtn: document.getElementById('reset-btn'),
 
+  viewArrival: document.getElementById('view-arrival'),
+  viewWardrobe: document.getElementById('view-wardrobe'),
+  viewLedger: document.getElementById('view-ledger'),
+  viewCombat: document.getElementById('view-combat'),
+  arrivalContent: document.getElementById('arrival-content'),
+  wardrobeContent: document.getElementById('wardrobe-content'),
+  ledgerContent: document.getElementById('ledger-content'),
+
+  hubNav: document.getElementById('hub-nav'),
+  tabArrival: document.getElementById('tab-arrival'),
+  tabWardrobe: document.getElementById('tab-wardrobe'),
+  tabLedger: document.getElementById('tab-ledger'),
+
+  combatEnemyName: document.getElementById('combat-enemy-name'),
+  enemyPortraitImg: document.getElementById('enemy-portrait-img'),
+  enemyHpHalfMarker: document.getElementById('enemy-hp-half-marker'),
   enemyIntent: document.getElementById('enemy-intent'),
   intentIcon: document.getElementById('intent-icon'),
   intentKicker: document.getElementById('intent-kicker'),
@@ -144,6 +202,7 @@ const dom = {
   statBreaks: document.getElementById('stat-breaks'),
   statBlocked: document.getElementById('stat-blocked'),
   rematchBtn: document.getElementById('rematch-btn'),
+  endWardrobeBtn: document.getElementById('end-wardrobe-btn'),
 
   heirModal: document.getElementById('heir-modal'),
   heirGenKicker: document.getElementById('heir-gen-kicker'),
@@ -163,13 +222,16 @@ const dom = {
 };
 
 let bloodline = loadBloodline();
-let state = null;
+let world = loadWorld();
+let activeScreen = 'arrival'; // 'arrival' | 'wardrobe' | 'ledger' | 'combat'
+let state = null; // active combat state when in 'combat'
 let animateNextDeal = true;
 let activeTimers = [];
 let comicTimer = null;
 let heroCalloutTimer = null;
 let lastOutcomeHandled = null;
-let lastVictorySummary = null;
+let lastOutcomeSummary = null;
+let gpsToast = '';
 
 function schedule(fn, ms) {
   const id = window.setTimeout(fn, ms);
@@ -216,7 +278,7 @@ function showComicCallout(text) {
   comicTimer = window.setTimeout(() => {
     dom.comicCallout.classList.add('hidden');
     comicTimer = null;
-  }, 1300);
+  }, 1550);
 }
 
 function showHeroCallout(text) {
@@ -264,7 +326,607 @@ function syncMuteUI() {
   dom.iconSoundOff.classList.toggle('hidden', !sfx.muted);
 }
 
-function startNewBattle() {
+function renderTopBloodline() {
+  const hero = bloodline.currentHero;
+  dom.heroGenBadge.textContent = `GEN ${toRoman(hero.generation)}`;
+  dom.heroTraitIcons.textContent = hero.traits
+    .map((id) => HEIR_TRAITS[id]?.icon || '')
+    .join('');
+  dom.goldBadge.textContent = `${bloodline.gold}G`;
+  dom.playerHeroTag.textContent = hero.name.split(' ')[0];
+
+  if (dom.heroHudPortrait && hero.look) {
+    const equippedKeys = getEquippedVisualKeys(world);
+    dom.heroHudPortrait.innerHTML = renderBrawlerSVG(hero.look, 'bust', equippedKeys);
+    dom.heroHudPortrait.setAttribute(
+      'aria-label',
+      `${hero.name} (${describeBrawlerLook(hero.look)})`
+    );
+  }
+}
+
+function setScreen(screenName) {
+  activeScreen = screenName;
+  const inCombat = screenName === 'combat';
+
+  dom.viewArrival.classList.toggle('hidden', screenName !== 'arrival');
+  dom.viewWardrobe.classList.toggle('hidden', screenName !== 'wardrobe');
+  dom.viewLedger.classList.toggle('hidden', screenName !== 'ledger');
+  dom.viewCombat.classList.toggle('hidden', !inCombat);
+
+  dom.hubNav.classList.toggle('hidden', inCombat);
+  dom.turnBadge.classList.toggle('hidden', !inCombat);
+  dom.gpsRefreshBtn.classList.toggle('hidden', inCombat);
+  dom.backArrivalBtn.classList.toggle('hidden', !inCombat);
+  dom.devCombatRow.classList.toggle('hidden', !inCombat);
+
+  [dom.tabArrival, dom.tabWardrobe, dom.tabLedger].forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === screenName);
+  });
+
+  renderTopBloodline();
+  if (screenName === 'arrival') renderArrivalScreen();
+  if (screenName === 'wardrobe') renderWardrobeScreen();
+  if (screenName === 'ledger') renderLedgerScreen();
+  if (screenName === 'combat' && state) renderCombatAll();
+}
+
+// ============================================================================
+// SCREEN 1: ARRIVAL-FIRST HOME SCREEN (NO LIVE WALKING MAP)
+// ============================================================================
+function renderArrivalScreen() {
+  const loc = world.location;
+  const terr = ensureTerritory(world, loc.suburb);
+  const hero = bloodline.currentHero;
+  const equippedKeys = getEquippedVisualKeys(world);
+  const isHome = Boolean(world.homeCellId && world.homeCellId === loc.cellId);
+  const secured = isSuburbSecured(world, terr.name);
+  const overlord = getActiveOverlordPreview(world);
+  const cooldownMs = getCellCooldownRemainingMs(world, loc.cellId);
+
+  if (!world.activeEncounter || world.activeEncounter.cellId !== loc.cellId) {
+    rollArrivalEncounter(world, false);
+  }
+  const enc = world.activeEncounter;
+
+  // Intel progress pips (0..3)
+  const intelPipsHtml = [0, 1, 2]
+    .map((i) => `<span class="intel-pip${i < terr.intel ? ' filled' : ''}"></span>`)
+    .join('');
+
+  // Threat Tier selector buttons (player can pick any unlocked tier!)
+  const tierButtonsHtml = [1, 2, 3, 4]
+    .map((t) => {
+      const meta = getTierMeta(t);
+      const locked = t > terr.unlockedTier;
+      const selected = t === (terr.selectedTier || 1);
+      return `
+        <button type="button" class="tier-select-btn ${meta.badgeClass}${selected ? ' active' : ''}" data-select-tier="${t}" ${locked ? 'disabled' : ''}>
+          ${meta.crest} T${t} ${meta.name}
+        </button>
+      `;
+    })
+    .join('');
+
+  // Encounter Card Body
+  let encounterCardHtml = '';
+  if (isHome && enc.type === 'sanctuary') {
+    const gymHtml = GYM_UPGRADES.map((u) => {
+      const lvl = bloodline.gymUpgrades[u.id] || 0;
+      const maxed = lvl >= u.maxLevel;
+      const cost = getGymUpgradeCost(bloodline, u.id);
+      const canBuy = !maxed && bloodline.gold >= cost;
+      return `
+        <div class="gym-row">
+          <div class="gym-info">
+            <span class="gym-name">${u.name} <small>Lv ${lvl}/${u.maxLevel}</small></span>
+            <span class="gym-desc">${u.desc}</span>
+          </div>
+          <button type="button" class="gym-buy-btn" data-gym-buy="${u.id}" ${canBuy ? '' : 'disabled'}>
+            ${maxed ? 'MAX' : `${cost}G`}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    encounterCardHtml = `
+      <div class="arrival-card sanctuary-card">
+        <div class="bronze-rivets" aria-hidden="true">
+          <span class="rivet tl"></span><span class="rivet tr"></span>
+          <span class="rivet bl"></span><span class="rivet br"></span>
+        </div>
+        <div class="arrival-kicker-row">
+          <span class="arrival-tag sanctuary-tag">🏠 HOME SANCTUARY</span>
+          <span class="arrival-sub-tag">SAFE CAMP · NO AMBUSHES</span>
+        </div>
+        <h2 class="arrival-card-title">Garage Gym &amp; Recovery Camp</h2>
+        <p class="arrival-card-copy">Catch your breath, patch up Street Scars, and pump iron for every future McBrawl Heir.</p>
+        <button id="sanctuary-rest-btn" class="primary-cta-btn" type="button">
+          Rest &amp; Heal Full (${hero.currentHp}/${hero.maxHp} HP${hero.scars > 0 ? ` · Clear ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}` : ''})
+        </button>
+        <div class="gym-list">${gymHtml}</div>
+      </div>
+    `;
+  } else if (enc.type === 'ambush') {
+    const misfit = STREET_MISFITS.find((m) => m.id === enc.enemyId) || STREET_MISFITS[0];
+    encounterCardHtml = `
+      <div class="arrival-card ambush-card">
+        <div class="bronze-rivets" aria-hidden="true">
+          <span class="rivet tl"></span><span class="rivet tr"></span>
+          <span class="rivet bl"></span><span class="rivet br"></span>
+        </div>
+        <div class="arrival-art-banner">
+          <img src="${misfit.portrait}" alt="${misfit.name}" class="arrival-art-img" />
+          <div class="arrival-art-scrim"></div>
+          <span class="arrival-tag ambush-tag">⚔ STREET AMBUSH</span>
+          <span class="arrival-stakes-tag">NON-LETHAL · SCAR ON LOSS</span>
+        </div>
+        <div class="arrival-card-body">
+          <h2 class="arrival-card-title">${misfit.name}</h2>
+          <p class="arrival-card-copy">${misfit.introMsg}</p>
+          <div class="arrival-reward-row">
+            <span>💰 +${misfit.goldReward}G</span>
+            <span>◆ +1 Boss Intel</span>
+            <span>♥ ${misfit.hp} HP · ${misfit.poise} Poise</span>
+          </div>
+          <button id="start-ambush-btn" class="primary-cta-btn" type="button">
+            THROW HANDS! (START BRAWL)
+          </button>
+        </div>
+      </div>
+    `;
+  } else if (enc.type === 'merchant') {
+    encounterCardHtml = `
+      <div class="arrival-card merchant-card">
+        <div class="bronze-rivets" aria-hidden="true">
+          <span class="rivet tl"></span><span class="rivet tr"></span>
+          <span class="rivet bl"></span><span class="rivet br"></span>
+        </div>
+        <div class="arrival-kicker-row">
+          <span class="arrival-tag merchant-tag">🛒 TRAVELING MERCHANT</span>
+          <span class="arrival-sub-tag">TRENCHCOAT WARES</span>
+        </div>
+        <h2 class="arrival-card-title">Shady Alley Peddler</h2>
+        <p class="arrival-card-copy">"Psst! Need a hot pie, illegal gym tonic, or some pocket sand for the Overlord?"</p>
+        <div class="merchant-items">
+          <div class="merchant-row">
+            <div>
+              <strong>🥧 Hot Meat Pie Heal</strong>
+              <span>Restore +25 HP immediately</span>
+            </div>
+            <button type="button" class="shop-buy-btn" data-shop="heal" ${enc.boughtHeal || bloodline.gold < 20 || hero.currentHp >= hero.maxHp ? 'disabled' : ''}>
+              ${enc.boughtHeal ? 'SOLD' : '20G'}
+            </button>
+          </div>
+          <div class="merchant-row">
+            <div>
+              <strong>🧪 Adrenaline Tonic</strong>
+              <span>Next fight: +1⚡ Turn 1 &amp; +2 DMG</span>
+            </div>
+            <button type="button" class="shop-buy-btn" data-shop="tonic" ${enc.boughtTonic || hero.tonicActive || bloodline.gold < 30 ? 'disabled' : ''}>
+              ${enc.boughtTonic || hero.tonicActive ? 'ACTIVE' : '30G'}
+            </button>
+          </div>
+          <div class="merchant-row">
+            <div>
+              <strong>📜 Scroll: Pocket Sand!</strong>
+              <span>Next fight: 0⚡ 4 dmg, Blind &amp; 1 Poise</span>
+            </div>
+            <button type="button" class="shop-buy-btn" data-shop="scroll" ${enc.boughtScroll || bloodline.gold < 25 ? 'disabled' : ''}>
+              ${enc.boughtScroll ? 'BOUGHT' : '25G'}
+            </button>
+          </div>
+        </div>
+        <button id="leave-encounter-btn" class="secondary-btn" type="button">Move Along (Complete Cell)</button>
+      </div>
+    `;
+  } else if (enc.type === 'shrine') {
+    encounterCardHtml = `
+      <div class="arrival-card shrine-card">
+        <div class="bronze-rivets" aria-hidden="true">
+          <span class="rivet tl"></span><span class="rivet tr"></span>
+          <span class="rivet bl"></span><span class="rivet br"></span>
+        </div>
+        <div class="arrival-kicker-row">
+          <span class="arrival-tag shrine-tag">🏋️ ROADSIDE GYM STASH</span>
+          <span class="arrival-sub-tag">RISK / REWARD</span>
+        </div>
+        <h2 class="arrival-card-title">Abandoned Alley Barbell</h2>
+        <p class="arrival-card-copy">${enc.outcomeText || 'An antique iron barbell and a fresh roll of boxing tape gleam beneath the violet sky.'}</p>
+        ${
+          enc.resolved
+            ? '<p class="shrine-done-note">Cell looted! Move ~150m to a new cell or challenge the Overlord.</p>'
+            : `
+              <div class="shrine-choices">
+                <button type="button" class="shrine-btn risk-btn" data-shrine="barbell" ${hero.currentHp <= 10 ? 'disabled' : ''}>
+                  <strong>💪 Max-Out Deadlifts (-10 HP)</strong>
+                  <span>Claim +35 Gold &amp; +1 Boss Intel Fragment</span>
+                </button>
+                <button type="button" class="shrine-btn" data-shrine="upgrade_jab">
+                  <strong>🥊 Fresh Knuckle Tape (Free)</strong>
+                  <span>Upgrade One-Two Jab (+3 DMG for ${hero.name.split(' ')[0]})</span>
+                </button>
+                <button type="button" class="shrine-btn" data-shrine="upgrade_cone">
+                  <strong>🚧 Reinforced Traffic Cone (Free)</strong>
+                  <span>Upgrade Cone Block (+3 Block for ${hero.name.split(' ')[0]})</span>
+                </button>
+              </div>
+            `
+        }
+      </div>
+    `;
+  } else {
+    encounterCardHtml = `
+      <div class="arrival-card cooldown-card">
+        <div class="bronze-rivets" aria-hidden="true">
+          <span class="rivet tl"></span><span class="rivet tr"></span>
+          <span class="rivet bl"></span><span class="rivet br"></span>
+        </div>
+        <div class="arrival-kicker-row">
+          <span class="arrival-tag cooldown-tag">⏳ CELL SCOUTED</span>
+          <span class="arrival-sub-tag">${formatDurationShort(cooldownMs || 1)} COOLDOWN</span>
+        </div>
+        <h2 class="arrival-card-title">${loc.street} Is Quiet</h2>
+        <p class="arrival-card-copy">You’ve already cleared this ~150m block. Arrive in a fresh cell in ${terr.name} — or use <strong>DEV</strong> to spoof location or force an encounter.</p>
+      </div>
+    `;
+  }
+
+  // Overlord Challenge Panel
+  const canChallengeOverlord = terr.intel >= 3;
+  const overlordSectionHtml = `
+    <div class="overlord-panel${overlord.isKingslayer ? ' is-kingslayer' : ''}">
+      <div class="overlord-top">
+        <div class="overlord-title-col">
+          <span class="overlord-kicker">
+            ${overlord.isKingslayer ? '☠ KINGSLAYER NEMESIS · +50G BOUNTY' : `SUBURB OVERLORD · ${overlord.faction}`}
+          </span>
+          <h3 class="overlord-name">${overlord.name}</h3>
+        </div>
+        <span class="overlord-status-pill ${secured ? 'secured' : 'open'}">
+          ${secured ? '✓ SECURED' : `INTEL ${terr.intel}/3`}
+        </span>
+      </div>
+      <div class="intel-bar-row">
+        <span class="intel-label">BOSS INTEL</span>
+        <div class="intel-pips">${intelPipsHtml}</div>
+        <span class="intel-count">${terr.intel} / 3</span>
+      </div>
+      <div class="tier-selector-row">${tierButtonsHtml}</div>
+      <p class="tier-twist-note">${overlord.tierMeta.twistLabel}</p>
+      <button id="challenge-overlord-btn" class="overlord-cta-btn" type="button" ${canChallengeOverlord ? '' : 'disabled'}>
+        ${
+          canChallengeOverlord
+            ? `⚔ CHALLENGE ${overlord.shortName.toUpperCase()} (LETHAL STAKES!)`
+            : `COLLECT ${3 - terr.intel} MORE INTEL TO UNLOCK OVERLORD`
+        }
+      </button>
+    </div>
+  `;
+
+  dom.arrivalContent.innerHTML = `
+    <!-- Location Header (NO Live Walking Map!) -->
+    <div class="location-banner">
+      <div class="location-main">
+        <span class="loc-kicker">ARRIVAL LOCATION · ${loc.cellId.replace('cell_', 'GRID ')}</span>
+        <div class="loc-title-row">
+          <h1 class="loc-suburb">${loc.street}, <span>${loc.suburb}</span></h1>
+          <button id="set-sanctuary-btn" class="sanctuary-toggle-btn${isHome ? ' is-home' : ''}" type="button">
+            ${isHome ? '🏠 Home Camp' : '🏠 Set Sanctuary'}
+          </button>
+        </div>
+        ${gpsToast ? `<p class="gps-toast">${gpsToast}</p>` : ''}
+      </div>
+
+      <!-- Compact Hero Arrival Status Strip -->
+      <div class="arrival-hero-strip">
+        <div class="arrival-hero-avatar">${renderBrawlerSVG(hero.look, 'bust', equippedKeys)}</div>
+        <div class="arrival-hero-info">
+          <div class="arrival-hero-name">${hero.name} <small>Gen ${toRoman(hero.generation)} · ${hero.className}</small></div>
+          <div class="arrival-hero-stats">
+            <span class="mini-stat hp">♥ ${hero.currentHp}/${hero.maxHp}</span>
+            ${hero.scars > 0 ? `<span class="mini-stat scar">✕ ${hero.scars} Scar${hero.scars > 1 ? 's' : ''}</span>` : '<span class="mini-stat ok">No Scars</span>'}
+            ${hero.tonicActive ? '<span class="mini-stat buff">🧪 Tonic</span>' : ''}
+            ${hero.scrollCards.length > 0 ? '<span class="mini-stat buff">📜 Sand</span>' : ''}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    ${encounterCardHtml}
+    ${overlordSectionHtml}
+  `;
+
+  // Wire Arrival screen buttons
+  document.getElementById('set-sanctuary-btn')?.addEventListener('click', () => {
+    sfx.cardSelect();
+    if (world.homeCellId === loc.cellId) {
+      world.homeCellId = null;
+      world.homeLabel = null;
+      gpsToast = 'Home Sanctuary unset.';
+    } else {
+      world.homeCellId = loc.cellId;
+      world.homeLabel = `${loc.street}, ${loc.suburb}`;
+      gpsToast = `Home Sanctuary set at ${loc.street}!`;
+    }
+    rollArrivalEncounter(world, false);
+    saveWorld(world);
+    renderArrivalScreen();
+  });
+
+  document.getElementById('sanctuary-rest-btn')?.addEventListener('click', () => {
+    const res = restAtSanctuary(bloodline);
+    sfx.catchBreath();
+    gpsToast = res.clearedScars > 0
+      ? `Rested! Healed to ${res.healedTo} HP & cleared ${res.clearedScars} Scar card(s)!`
+      : `Rested at Home Sanctuary! Full ${res.healedTo} HP.`;
+    renderTopBloodline();
+    renderArrivalScreen();
+  });
+
+  dom.arrivalContent.querySelectorAll('[data-gym-buy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = buyGymUpgrade(bloodline, btn.dataset.gymBuy);
+      if (res.ok) {
+        sfx.coinSteal();
+        gpsToast = `Garage Gym upgraded to Lv ${res.newLevel}!`;
+        renderTopBloodline();
+        renderArrivalScreen();
+      }
+    });
+  });
+
+  document.getElementById('start-ambush-btn')?.addEventListener('click', () => {
+    const misfit = STREET_MISFITS.find((m) => m.id === enc.enemyId) || STREET_MISFITS[0];
+    sfx.cardSelect();
+    startCombatWithEnemy(misfit);
+  });
+
+  dom.arrivalContent.querySelectorAll('[data-shop]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = btn.dataset.shop;
+      if (item === 'heal' && bloodline.gold >= 20 && !enc.boughtHeal) {
+        bloodline.gold -= 20;
+        bloodline.currentHero.currentHp = Math.min(
+          bloodline.currentHero.maxHp,
+          bloodline.currentHero.currentHp + 25
+        );
+        enc.boughtHeal = true;
+        sfx.catchBreath();
+        gpsToast = 'Ate a scorching Hot Meat Pie (+25 HP)!';
+      } else if (item === 'tonic' && bloodline.gold >= 30 && !enc.boughtTonic) {
+        bloodline.gold -= 30;
+        bloodline.currentHero.tonicActive = true;
+        enc.boughtTonic = true;
+        sfx.coinSteal();
+        gpsToast = 'Adrenaline Tonic ready for your next fight!';
+      } else if (item === 'scroll' && bloodline.gold >= 25 && !enc.boughtScroll) {
+        bloodline.gold -= 25;
+        bloodline.currentHero.scrollCards.push('pocket_sand_scroll');
+        enc.boughtScroll = true;
+        sfx.coinSteal();
+        gpsToast = 'Pocket Sand! Scroll tucked in your dolphin shorts!';
+      }
+      saveBloodline(bloodline);
+      saveWorld(world);
+      renderTopBloodline();
+      renderArrivalScreen();
+    });
+  });
+
+  document.getElementById('leave-encounter-btn')?.addEventListener('click', () => {
+    sfx.cardSelect();
+    markCellVisited(world, loc.cellId);
+    rollArrivalEncounter(world, false);
+    renderArrivalScreen();
+  });
+
+  dom.arrivalContent.querySelectorAll('[data-shrine]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const choice = btn.dataset.shrine;
+      if (choice === 'barbell' && bloodline.currentHero.currentHp > 10) {
+        bloodline.currentHero.currentHp -= 10;
+        bloodline.gold += 35;
+        terr.intel = Math.min(3, terr.intel + 1);
+        enc.outcomeText = 'Ripped a gritty deadlift (-10 HP)! Found +35 Gold & +1 Boss Intel!';
+        sfx.coinSteal();
+      } else if (choice === 'upgrade_jab') {
+        bloodline.currentHero.cardUpgrades.jabBonus = (bloodline.currentHero.cardUpgrades.jabBonus || 0) + 3;
+        enc.outcomeText = 'Wrapped fresh knuckle tape! One-Two Jab now deals +3 bonus DMG!';
+        sfx.catchBreath();
+      } else if (choice === 'upgrade_cone') {
+        bloodline.currentHero.cardUpgrades.coneBonus = (bloodline.currentHero.cardUpgrades.coneBonus || 0) + 3;
+        enc.outcomeText = 'Reinforced your traffic cone! Cone Block now grants +3 bonus Block!';
+        sfx.blockClang();
+      }
+      enc.resolved = true;
+      markCellVisited(world, loc.cellId);
+      saveBloodline(bloodline);
+      saveWorld(world);
+      renderTopBloodline();
+      renderArrivalScreen();
+    });
+  });
+
+  dom.arrivalContent.querySelectorAll('[data-select-tier]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const t = Number(btn.dataset.selectTier);
+      if (t <= terr.unlockedTier) {
+        terr.selectedTier = t;
+        sfx.cardSelect();
+        saveWorld(world);
+        renderArrivalScreen();
+      }
+    });
+  });
+
+  document.getElementById('challenge-overlord-btn')?.addEventListener('click', () => {
+    if (terr.intel < 3) return;
+    sfx.enrageRoar();
+    const bossCfg = getActiveOverlordPreview(world);
+    startCombatWithEnemy(bossCfg);
+  });
+}
+
+// ============================================================================
+// SCREEN 2: REGIONAL TROPHY COSMETICS — THE PROVENANCE WARDROBE
+// ============================================================================
+function renderWardrobeScreen() {
+  const hero = bloodline.currentHero;
+  const equippedKeys = getEquippedVisualKeys(world);
+  const equippedIds = new Set(Object.values(world.equippedSlots || {}));
+
+  const wardrobeListHtml = world.wardrobe.length > 0
+    ? world.wardrobe
+      .map((item) => {
+        const isEquipped = equippedIds.has(item.id);
+        return `
+          <article class="cosmetic-card${isEquipped ? ' is-equipped' : ''}">
+            <div class="cosmetic-card-top">
+              <div>
+                <h3 class="cosmetic-name">${item.name}</h3>
+                <span class="cosmetic-slot">${item.suburb} · ${item.slotLabel}</span>
+              </div>
+              <button type="button" class="equip-btn${isEquipped ? ' equipped' : ''}" data-equip-id="${item.id}">
+                ${isEquipped ? '✓ EQUIPPED' : 'EQUIP'}
+              </button>
+            </div>
+            <p class="cosmetic-blurb">${item.blurb}</p>
+            <div class="provenance-stamp">${item.provenanceStamp}</div>
+          </article>
+        `;
+      })
+      .join('')
+    : `
+      <div class="wardrobe-empty-card">
+        <h3>No Regional Trophy Cosmetics Claimed Yet</h3>
+        <p>Defeat a Suburb Overlord to permanently claim their Regional Trophy Heirloom (survives Heir death!):</p>
+        <ul class="hub-preview-list">
+          <li><strong>Shinjuku:</strong> Neon Oni Mask</li>
+          <li><strong>Istanbul:</strong> Bosphorus Corsair Coat</li>
+          <li><strong>Nambour:</strong> Hinterland Sun-Shades &amp; Cane Hat</li>
+          <li><strong>Any Other Suburb:</strong> Procedural Regional Trophy!</li>
+        </ul>
+      </div>
+    `;
+
+  dom.wardrobeContent.innerHTML = `
+    <div class="wardrobe-header">
+      <h1 class="screen-title">The Provenance Wardrobe</h1>
+      <p class="screen-sub">Family Heirloom cosmetics survive Heir death &amp; display live on your brawler.</p>
+    </div>
+
+    <div class="wardrobe-showcase">
+      <div class="wardrobe-avatar-frame">
+        ${renderBrawlerSVG(hero.look, 'full', equippedKeys)}
+      </div>
+      <div class="wardrobe-hero-meta">
+        <span class="wardrobe-hero-name">${hero.name}</span>
+        <span class="wardrobe-hero-sub">Gen ${toRoman(hero.generation)} · ${hero.className}</span>
+        <span class="wardrobe-hero-look">${describeBrawlerLook(hero.look)}</span>
+        <span class="wardrobe-equipped-count">Wearing ${equippedKeys.length} Trophy Cosmetic${equippedKeys.length === 1 ? '' : 's'}</span>
+      </div>
+    </div>
+
+    <div class="cosmetic-list">${wardrobeListHtml}</div>
+  `;
+
+  dom.wardrobeContent.querySelectorAll('[data-equip-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      toggleCosmeticEquip(world, btn.dataset.equipId);
+      sfx.cardSelect();
+      renderTopBloodline();
+      renderWardrobeScreen();
+    });
+  });
+}
+
+// ============================================================================
+// SCREEN 3: STYLIZED PARCHMENT TERRITORY LEDGER (NO LIVE WALKING MAP)
+// ============================================================================
+function renderLedgerScreen() {
+  const territories = Object.values(world.territories || {});
+  const resetLabel = getNextMondayResetLabel(new Date());
+
+  const terrRowsHtml = territories
+    .map((terr) => {
+      const secured = isSuburbSecured(world, terr.name);
+      const bestMeta = terr.bestTierCleared > 0 ? getTierMeta(terr.bestTierCleared) : null;
+      const currentMeta = getTierMeta(terr.selectedTier || 1);
+      const summary = getSuburbOverlordSummary(world, terr.name);
+      const isCurrent = world.location.suburb.toLowerCase() === terr.name.toLowerCase();
+
+      return `
+        <article class="parchment-territory-row${isCurrent ? ' is-current' : ''}">
+          <div class="terr-row-top">
+            <div class="terr-name-wrap">
+              <span class="terr-crest">${bestMeta ? bestMeta.crest : '🛡️'}</span>
+              <div>
+                <h3 class="terr-name">${terr.name}${isCurrent ? ' <small>(HERE)</small>' : ''}</h3>
+                <span class="terr-faction">${summary.faction} · ${summary.displayShort}</span>
+              </div>
+            </div>
+            <span class="terr-seal ${secured ? 'seal-secured' : 'seal-contested'}">
+              ${secured ? 'SECURED' : `T${terr.selectedTier} OPEN`}
+            </span>
+          </div>
+          <div class="terr-row-meta">
+            <span>Best Crest: <strong>${bestMeta ? `${bestMeta.crest} Tier ${bestMeta.tier} ${bestMeta.name}` : 'Unclaimed'}</strong></span>
+            <span>Unlocked: <strong>T1–T${terr.unlockedTier}</strong> · Intel <strong>${terr.intel}/3</strong></span>
+          </div>
+          <div class="terr-row-meta">
+            <span>Active Twist: <strong>${currentMeta.name}</strong></span>
+            <span>Clears: <strong>${terr.clears || 0}</strong></span>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  const nemesisHtml = world.nemesisLog.length > 0
+    ? world.nemesisLog
+      .map(
+        (n) => `
+          <div class="nemesis-entry ${n.active ? 'nem-active' : 'nem-avenged'}">
+            <div class="nem-top">
+              <strong>${n.active ? '☠' : '⚔'} ${n.bossTitle} (${n.suburb})</strong>
+              <span class="nem-status">${n.active ? 'ACTIVE · +50G' : 'AVENGED'}</span>
+            </div>
+            <p class="nem-copy">
+              Slew ${n.slainHeirs.map((h) => `${h.name} (Gen ${toRoman(h.generation)})`).join(', ')}.
+              ${n.avengedBy ? ` Avenged by ${n.avengedBy}!` : ' Taunts your next Heir in combat!'}
+            </p>
+          </div>
+        `
+      )
+      .join('')
+    : '<p class="parchment-empty">No Overlord has claimed a McBrawl life yet. Keep your guard up!</p>';
+
+  dom.ledgerContent.innerHTML = `
+    <div class="parchment-ledger-sheet">
+      <div class="parchment-head">
+        <span class="parchment-kicker">SUBURBAN CONQUEST CHRONICLE</span>
+        <h1 class="parchment-title">Territory Ledger</h1>
+        <div class="weekly-reset-pill">⏳ Weekly Reset: ${resetLabel} · Week ${getCurrentWeekKey(world)}</div>
+      </div>
+
+      <section class="parchment-section">
+        <h2 class="parchment-subhead">Suburbs &amp; Threat Crests</h2>
+        <div class="parchment-list">${terrRowsHtml}</div>
+      </section>
+
+      <section class="parchment-section">
+        <h2 class="parchment-subhead">Nemesis Memory &amp; Kingslayers</h2>
+        <div class="parchment-list">${nemesisHtml}</div>
+      </section>
+    </div>
+  `;
+}
+
+// ============================================================================
+// SCREEN 4: COMBAT ARENA (PHASE 1.5 + PHASE 2 INTACT!)
+// ============================================================================
+function startCombatWithEnemy(enemyConfig) {
   clearTimers();
   dom.breakCallout.classList.add('hidden');
   dom.enrageCallout.classList.add('hidden');
@@ -273,15 +935,26 @@ function startNewBattle() {
   dom.pileModal.classList.add('hidden');
   dom.heirModal.classList.add('hidden');
   dom.bloodlineModal.classList.add('hidden');
+  dom.endModal.classList.add('hidden');
 
   lastOutcomeHandled = null;
-  lastVictorySummary = null;
-  state = createCombatState(bloodline);
+  lastOutcomeSummary = null;
+  state = createCombatState(bloodline, enemyConfig);
   animateNextDeal = true;
+
+  setScreen('combat');
+
+  // Kingslayer Nemesis opening taunt!
+  if (state.enemy.nemesisTaunt) {
+    schedule(() => {
+      showComicCallout(state.enemy.nemesisTaunt);
+    }, 260);
+  }
 
   // Trait #8: Kleptomaniac — steal 15 Gold immediately on Turn 1 (kept even on defeat!)
   if (state.turn1StolenGold > 0) {
     addStolenGold(bloodline, state.turn1StolenGold);
+    renderTopBloodline();
     schedule(() => {
       sfx.coinSteal();
       spawnFloat(dom.playerFloats, `+${state.turn1StolenGold}G YOINK!`, 'gold', 0);
@@ -296,24 +969,7 @@ function startNewBattle() {
   for (let i = 0; i < state.hand.length; i += 1) {
     sfx.cardDraw(i * 0.05);
   }
-  renderAll();
-}
-
-function renderTopBloodline() {
-  const hero = state.hero;
-  dom.heroGenBadge.textContent = `GEN ${toRoman(hero.generation)}`;
-  dom.heroTraitIcons.textContent = hero.traits
-    .map((id) => HEIR_TRAITS[id]?.icon || '')
-    .join('');
-  dom.goldBadge.textContent = `${bloodline.gold}G`;
-  dom.playerHeroTag.textContent = hero.name.split(' ')[0];
-  if (dom.heroHudPortrait && hero.look) {
-    dom.heroHudPortrait.innerHTML = renderBrawlerSVG(hero.look, 'bust');
-    dom.heroHudPortrait.setAttribute(
-      'aria-label',
-      `${hero.name} (${describeBrawlerLook(hero.look)})`
-    );
-  }
+  renderCombatAll();
 }
 
 function renderEnemy() {
@@ -321,7 +977,13 @@ function renderEnemy() {
   const intent = getCurrentIntent(state);
   const needsSquint = hasTrait(state.hero, 'forgot_glasses') && !state.intentRevealed;
 
-  // Intent banner
+  dom.combatEnemyName.textContent = enemy.name;
+  if (dom.enemyPortraitImg.getAttribute('src') !== enemy.portrait) {
+    dom.enemyPortraitImg.setAttribute('src', enemy.portrait);
+  }
+  dom.enemyPortraitImg.alt = enemy.name;
+  dom.enemyHpHalfMarker.classList.toggle('hidden', !enemy.hasEnrage);
+
   const bannerClasses = ['intent-banner', `intent-${intent.type}`];
   if (intent.warning && !enemy.weak && !enemy.blind) bannerClasses.push('intent-warning');
   if (needsSquint) bannerClasses.push('intent-squintable');
@@ -333,7 +995,6 @@ function renderEnemy() {
   dom.intentName.textContent = intent.name;
   dom.intentValue.textContent = intent.tag;
 
-  // Trait #6: Forgot Their Glasses — blur intent numbers until tapped!
   dom.intentValue.classList.toggle('is-blurred', needsSquint);
   dom.intentSubtag.classList.toggle('is-blurred', needsSquint);
 
@@ -344,12 +1005,11 @@ function renderEnemy() {
     dom.intentSubtag.classList.add('hidden');
   }
 
-  // Battlefield frame states
   dom.enemyFrame.classList.toggle('is-broken', enemy.broken);
   dom.enemyFrame.classList.toggle('is-enraged', enemy.enraged);
+  dom.enemyBrokenRibbon.textContent = `${enemy.stunName.toUpperCase()} · 1.5× DMG`;
   dom.enemyBrokenRibbon.classList.toggle('hidden', !enemy.broken);
 
-  // Boss mini HUD badges
   dom.enemyEnragedBadge.classList.toggle('hidden', !enemy.enraged);
   dom.enemyWeakBadge.classList.toggle('hidden', !enemy.weak);
   dom.enemyBlindBadge.classList.toggle('hidden', !enemy.blind);
@@ -360,14 +1020,13 @@ function renderEnemy() {
   dom.enemyBlockBadge.classList.toggle('hidden', enemy.block <= 0);
   dom.enemyBlockValue.textContent = String(enemy.block);
 
-  // Enemy HP (130 max)
   const hpPct = (enemy.hp / enemy.maxHp) * 100;
   dom.enemyHpFill.style.width = `${hpPct}%`;
   dom.enemyHpTrail.style.width = `${hpPct}%`;
   dom.enemyHpText.textContent = `${enemy.hp} / ${enemy.maxHp} HP`;
+  dom.enemyHpTrack.setAttribute('aria-valuemax', String(enemy.maxHp));
   dom.enemyHpTrack.setAttribute('aria-valuenow', String(enemy.hp));
 
-  // Dynamic Poise Pips (4 normally, 5 with No Indoor Voice!)
   const existingPips = dom.poisePips.querySelectorAll('.poise-pip');
   if (existingPips.length !== enemy.maxPoise) {
     dom.poisePips.innerHTML = '';
@@ -434,7 +1093,9 @@ function renderConduit() {
 
     if (selected.def.unplayable) {
       dom.selectedCardTitle.textContent = displayName;
-      dom.selectedCardMeta.textContent = 'Unplayable Kleptomaniac baggage!';
+      dom.selectedCardMeta.textContent = selected.def.id === 'scar'
+        ? 'Unplayable Scar — rest at Home Sanctuary to clear!'
+        : 'Unplayable Kleptomaniac baggage!';
       dom.playSelectedBtn.disabled = true;
       dom.playSelectedBtn.textContent = 'STUCK';
     } else {
@@ -466,8 +1127,6 @@ function renderHand() {
 
   const spacing = count <= 3 ? 98 : count === 4 ? 87 : 69;
   const angleStep = count <= 2 ? 2.2 : count <= 4 ? 2.4 : 2.1;
-
-  // Quirky crooked offsets for "Two Left Feet"
   const crookedRots = [-3.2, 4.1, -3.8, 2.9, -2.5];
   const crookedYs = [7, -6, 9, -4, 6];
 
@@ -560,17 +1219,68 @@ function renderPiles() {
 }
 
 function handleOutcomePersistence() {
+  if (!state) return;
+  const isOverlord = state.isOverlordFight;
+  const loc = world.location;
+  const terr = ensureTerritory(world, loc.suburb);
+
   if (state.phase === 'victory' && lastOutcomeHandled !== 'victory') {
     lastOutcomeHandled = 'victory';
-    lastVictorySummary = recordVictory(bloodline, 'Nambour');
+    // Persist remaining HP cleanly (with slight post-fight breather)
+    bloodline.currentHero.currentHp = Math.min(
+      bloodline.currentHero.maxHp,
+      Math.max(1, state.player.hp + 6)
+    );
+
+    if (isOverlord) {
+      const vengeanceBonus = state.enemyConfig.vengeanceBonusGold || 0;
+      const goldRes = recordVictory(bloodline, state.enemyConfig.goldReward || 50, vengeanceBonus);
+      const worldRes = resolveOverlordVictoryInWorld(world, terr.name, state.enemyConfig, bloodline.currentHero);
+      bloodline.nemesis.varekKilledPrevGen = false;
+      saveBloodline(bloodline);
+
+      lastOutcomeSummary = {
+        type: 'overlord_win',
+        goldEarned: goldRes.goldEarned,
+        glassesBonus: goldRes.glassesBonus,
+        vengeanceAvenged: worldRes.vengeanceAvenged,
+        cosmetic: worldRes.cosmeticResult.item,
+        cosmeticIsNew: worldRes.cosmeticResult.isNew,
+        unlockedTier: worldRes.territory.unlockedTier,
+      };
+    } else {
+      const goldRes = recordVictory(bloodline, state.enemyConfig.goldReward || 24, 0);
+      terr.intel = Math.min(3, terr.intel + 1);
+      markCellVisited(world, loc.cellId);
+      rollArrivalEncounter(world, false);
+      saveWorld(world);
+
+      lastOutcomeSummary = {
+        type: 'ambush_win',
+        goldEarned: goldRes.goldEarned,
+        glassesBonus: goldRes.glassesBonus,
+        intelNow: terr.intel,
+      };
+    }
   } else if (state.phase === 'defeat' && lastOutcomeHandled !== 'defeat') {
     lastOutcomeHandled = 'defeat';
-    recordHeroDeath(bloodline, state.enemy.name);
+    if (isOverlord) {
+      // LETHAL STAKES: Hero permanently dies + Boss becomes Kingslayer Nemesis!
+      recordHeroDeath(bloodline, state.enemy.name);
+      recordNemesisKill(world, terr.name, state.enemyConfig, bloodline.currentHero);
+      lastOutcomeSummary = { type: 'overlord_death' };
+    } else {
+      // NON-LETHAL STREET AMBUSH: Retreat with +1 Scar card!
+      const scarRes = recordStreetAmbushLoss(bloodline);
+      markCellVisited(world, loc.cellId);
+      rollArrivalEncounter(world, false);
+      lastOutcomeSummary = { type: 'ambush_retreat', totalScars: scarRes.totalScars };
+    }
   }
 }
 
 function renderEndModal() {
-  const ended = state.phase === 'victory' || state.phase === 'defeat';
+  const ended = state && (state.phase === 'victory' || state.phase === 'defeat');
   dom.endModal.classList.toggle('hidden', !ended);
   if (!ended) return;
 
@@ -579,24 +1289,39 @@ function renderEndModal() {
 
   const isVictory = state.phase === 'victory';
   dom.endPlaque.classList.toggle('defeat', !isVictory);
-  dom.endCrest.textContent = isVictory ? '★' : '☠';
+  dom.endCrest.textContent = isVictory ? '★' : (state.isOverlordFight ? '☠' : '🩹');
+  dom.endWardrobeBtn.classList.add('hidden');
 
-  if (isVictory) {
-    dom.endTitle.textContent = 'Overlord Toppled!';
-    dom.endSubtitle.textContent = `${state.hero.name} (Gen ${toRoman(state.hero.generation)}) defeated Varek!`;
-    if (lastVictorySummary) {
-      const bonusTxt = lastVictorySummary.glassesBonus ? ' (+30% Glasses Bonus!)' : '';
-      const heirloomTxt = lastVictorySummary.newHeirloom
-        ? ` · Heirloom: ${lastVictorySummary.newHeirloom.name}`
-        : '';
-      dom.endReward.textContent = `+${lastVictorySummary.goldEarned} Gold${bonusTxt}${heirloomTxt}`;
-      dom.endReward.classList.remove('hidden');
+  if (lastOutcomeSummary?.type === 'overlord_win') {
+    const s = lastOutcomeSummary;
+    dom.endTitle.textContent = 'Suburb Secured!';
+    dom.endSubtitle.textContent = `${state.hero.name} toppled ${state.enemy.name}!`;
+    const parts = [`+${s.goldEarned} Gold${s.glassesBonus ? ' (+30% Glasses!)' : ''}`];
+    if (s.vengeanceAvenged) parts.push('⚔ Vengeance Avenged!');
+    if (s.cosmetic) {
+      parts.push(`${s.cosmeticIsNew ? 'NEW Trophy' : 'Trophy'}: ${s.cosmetic.name}`);
     }
-    dom.rematchBtn.textContent = 'Fight Again!';
+    dom.endReward.textContent = parts.join(' · ');
+    dom.endReward.classList.remove('hidden');
+    dom.rematchBtn.textContent = 'Back to Arrival';
+    dom.endWardrobeBtn.classList.remove('hidden');
+  } else if (lastOutcomeSummary?.type === 'ambush_win') {
+    const s = lastOutcomeSummary;
+    dom.endTitle.textContent = 'Street Cleared!';
+    dom.endSubtitle.textContent = `${state.enemy.shortName} fled down ${world.location.street}!`;
+    dom.endReward.textContent = `+${s.goldEarned} Gold · +1 Boss Intel (${s.intelNow}/3)${s.intelNow >= 3 ? ' — OVERLORD UNLOCKED!' : ''}`;
+    dom.endReward.classList.remove('hidden');
+    dom.rematchBtn.textContent = 'Back to Arrival';
+  } else if (lastOutcomeSummary?.type === 'ambush_retreat') {
+    dom.endTitle.textContent = 'Tactical Retreat!';
+    dom.endSubtitle.textContent = `${state.hero.name} escaped ${state.enemy.shortName} alive—but bruised!`;
+    dom.endReward.textContent = `+1 Unplayable Street Scar added (${lastOutcomeSummary.totalScars} total). Rest at Home Sanctuary to clear.`;
+    dom.endReward.classList.remove('hidden');
+    dom.rematchBtn.textContent = 'Retreat to Street';
   } else {
     dom.endTitle.textContent = `Gen ${toRoman(state.hero.generation)} Fallen!`;
-    dom.endSubtitle.textContent = `${state.hero.name} was slain permanently by Varek. Your bloodline endures!`;
-    dom.endReward.textContent = `Treasury Kept: ${bloodline.gold}G · Varek is now a Nemesis!`;
+    dom.endSubtitle.textContent = `${state.hero.name} was slain permanently by ${state.enemy.name}.`;
+    dom.endReward.textContent = `Treasury Kept: ${bloodline.gold}G · Boss earned "Kingslayer" Nemesis title!`;
     dom.endReward.classList.remove('hidden');
     dom.rematchBtn.textContent = 'Choose Next Heir';
   }
@@ -606,13 +1331,28 @@ function renderEndModal() {
   dom.statBlocked.textContent = String(state.stats.damageBlocked);
 }
 
+function renderCombatAll() {
+  renderTopBloodline();
+  renderEnemy();
+  renderPlayer();
+  renderConduit();
+  renderHand();
+  renderPiles();
+  renderEndModal();
+}
+
+// ============================================================================
+// HEIR SELECTION & BLOODLINE LEDGER MODALS
+// ============================================================================
 function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
   dom.endModal.classList.add('hidden');
   dom.bloodlineModal.classList.add('hidden');
   dom.pileModal.classList.add('hidden');
 
-  const varekNemesis = Boolean(bloodline.nemesis?.varekKilledPrevGen);
-  const candidates = generateHeirCandidates(nextGenNumber, varekNemesis);
+  const nemesis = getActiveNemesis(world, world.location.suburb);
+  const varekNemesis = Boolean(nemesis) || Boolean(bloodline.nemesis?.varekKilledPrevGen);
+  const candidates = generateHeirCandidates(nextGenNumber, varekNemesis, bloodline);
+  const equippedKeys = getEquippedVisualKeys(world);
 
   dom.heirGenKicker.textContent = `GENERATION ${toRoman(nextGenNumber)} · CHOOSE YOUR HEIR`;
   dom.heirTreasuryPill.textContent = `💰 ${bloodline.gold}G Treasury`;
@@ -647,7 +1387,7 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
       <div class="heir-card-layout">
         <div class="heir-portrait-col">
           <div class="heir-portrait-frame">
-            ${renderBrawlerSVG(heir.look, 'full')}
+            ${renderBrawlerSVG(heir.look, 'full', equippedKeys)}
           </div>
           <span class="heir-look-tag">${describeBrawlerLook(heir.look)}</span>
         </div>
@@ -668,7 +1408,9 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
     card.addEventListener('click', () => {
       sfx.cardSelect();
       crownHeir(bloodline, heir);
-      startNewBattle();
+      dom.heirModal.classList.add('hidden');
+      state = null;
+      setScreen('arrival');
     });
 
     dom.heirCardsList.appendChild(card);
@@ -678,7 +1420,8 @@ function openHeirSelection(nextGenNumber = bloodline.generation + 1) {
 }
 
 function openBloodlineModal() {
-  const hero = state.hero;
+  const hero = bloodline.currentHero;
+  const equippedKeys = getEquippedVisualKeys(world);
   const traitHtml = hero.traits
     .map((id) => {
       const t = HEIR_TRAITS[id];
@@ -691,18 +1434,18 @@ function openBloodlineModal() {
     })
     .join('');
 
-  const heirloomsHtml = bloodline.heirlooms.length > 0
-    ? bloodline.heirlooms
+  const heirloomsHtml = world.wardrobe.length > 0
+    ? world.wardrobe
       .map(
-        (h) => `
+        (c) => `
           <div class="ledger-row">
-            <strong>🏅 ${h.name}</strong>
-            <span>${h.location} · Gen ${toRoman(h.generation)} · ${h.date}</span>
+            <strong>🏅 ${c.name}</strong>
+            <span>${c.provenanceStamp}</span>
           </div>
         `
       )
       .join('')
-    : '<p class="ledger-empty">Defeat Varek to claim your first Family Heirloom.</p>';
+    : '<p class="ledger-empty">Defeat a Suburb Overlord to claim a permanent Regional Trophy Cosmetic.</p>';
 
   const fallenHtml = bloodline.fallen.length > 0
     ? bloodline.fallen
@@ -720,49 +1463,39 @@ function openBloodlineModal() {
   dom.bloodlineContent.innerHTML = `
     <div class="ledger-section">
       <div class="ledger-hero-banner">
-        <div class="ledger-portrait-frame">${renderBrawlerSVG(hero.look, 'full')}</div>
+        <div class="ledger-portrait-frame">${renderBrawlerSVG(hero.look, 'full', equippedKeys)}</div>
         <div class="ledger-hero-meta">
           <div class="ledger-hero-head">
             <span>${hero.name}</span>
             <span class="ledger-gold">💰 ${bloodline.gold}G</span>
           </div>
-          <div class="ledger-sub">Gen ${toRoman(hero.generation)} · ${hero.className} · ${hero.maxHp} HP</div>
+          <div class="ledger-sub">Gen ${toRoman(hero.generation)} · ${hero.className} · ${hero.currentHp}/${getHeroMaxHp(hero, bloodline)} HP</div>
           <div class="ledger-look-caption">${describeBrawlerLook(hero.look)}</div>
         </div>
       </div>
       ${traitHtml}
     </div>
     <div class="ledger-section">
-      <h3 class="ledger-heading">Family Heirlooms</h3>
+      <h3 class="ledger-heading">Regional Trophy Heirlooms</h3>
       ${heirloomsHtml}
     </div>
     <div class="ledger-section">
       <h3 class="ledger-heading">Fallen Bloodline</h3>
       ${fallenHtml}
     </div>
-    <button id="ledger-retire-btn" class="rematch-btn ledger-btn" type="button">Retire &amp; Preview Heirs</button>
+    <button id="ledger-retire-btn" class="rematch-btn ledger-btn" type="button">Retire &amp; Choose Next Heir</button>
   `;
 
-  const retireBtn = document.getElementById('ledger-retire-btn');
-  if (retireBtn) {
-    retireBtn.addEventListener('click', () => {
-      openHeirSelection(bloodline.generation + 1);
-    });
-  }
+  document.getElementById('ledger-retire-btn')?.addEventListener('click', () => {
+    openHeirSelection(bloodline.generation + 1);
+  });
 
   dom.bloodlineModal.classList.remove('hidden');
 }
 
-function renderAll() {
-  renderTopBloodline();
-  renderEnemy();
-  renderPlayer();
-  renderConduit();
-  renderHand();
-  renderPiles();
-  renderEndModal();
-}
-
+// ============================================================================
+// COMBAT EVENTS & INPUT HANDLERS
+// ============================================================================
 function handleCardEvents(events) {
   let brokePoise = false;
   let enragedNow = false;
@@ -773,29 +1506,22 @@ function handleCardEvents(events) {
         sfx.dazzledSparkle();
         spawnFloat(dom.playerFloats, 'CLEARED!', 'block', 0);
         break;
-
       case 'enemy_block_stripped':
         spawnFloat(dom.enemyFloats, `-${evt.amount} BLK!`, 'block', 34);
         break;
-
       case 'player_block':
         sfx.blockClang();
         spawnFloat(dom.playerFloats, `+${evt.amount} BLOCK`, 'block', 0);
         break;
-
       case 'bad_knees_crack':
         schedule(() => {
           sfx.kneeCrack();
           spawnFloat(dom.playerFloats, '-1 🦴', 'player-dmg', -34);
         }, 70);
         break;
-
       case 'intent_cancelled':
-        if (evt.reason === 'distracted') {
-          sfx.distractWhoosh();
-        }
+        if (evt.reason === 'distracted') sfx.distractWhoosh();
         break;
-
       case 'enemy_damaged':
         if (evt.sfxKind === 'chair') {
           sfx.chairClang();
@@ -830,7 +1556,6 @@ function handleCardEvents(events) {
           spawnFloat(dom.enemyFloats, `${evt.blocked} BLK`, 'block', 28);
         }
         break;
-
       case 'kebab_blast':
         schedule(() => {
           sfx.kebabFart();
@@ -842,58 +1567,40 @@ function handleCardEvents(events) {
           );
         }, 140);
         break;
-
       case 'enemy_debuff':
-        spawnFloat(
-          dom.enemyFloats,
-          evt.debuff === 'blind' ? 'BLIND!' : 'WEAK!',
-          'status',
-          -34
-        );
+        spawnFloat(dom.enemyFloats, evt.debuff === 'blind' ? 'BLIND!' : 'WEAK!', 'status', -34);
         break;
-
       case 'comic_callout':
         showComicCallout(evt.text);
         break;
-
       case 'hero_callout':
         showHeroCallout(evt.text);
         break;
-
       case 'poise_damaged':
         if (!events.some((e) => e.type === 'poise_broken')) {
           sfx.poiseCrack();
           spawnFloat(dom.enemyFloats, `-${evt.pipsLost} POISE`, 'poise', 38);
         }
         break;
-
       case 'poise_broken':
         brokePoise = true;
         break;
-
       case 'enemy_enraged':
         enragedNow = true;
         break;
-
       case 'energy_gained':
         sfx.catchBreath();
         retriggerClass(dom.energyOrb, 'pulse');
         break;
-
       case 'cards_drawn':
-        if (evt.count > 0) {
-          sfx.cardDraw(0.06);
-        }
+        if (evt.count > 0) sfx.cardDraw(0.06);
         break;
-
       case 'victory':
         schedule(() => sfx.victory(), 180);
         break;
-
       case 'defeat':
         schedule(() => sfx.defeat(), 220);
         break;
-
       default:
         break;
     }
@@ -907,7 +1614,7 @@ function handleCardEvents(events) {
 }
 
 function onCardTap(uid) {
-  if (state.phase !== 'player') return;
+  if (!state || state.phase !== 'player') return;
   const card = state.hand.find((c) => c.uid === uid);
   if (!card) return;
 
@@ -931,15 +1638,15 @@ function executePlayCard(uid) {
   const events = playCard(state, uid);
   if (!events) return;
   handleCardEvents(events);
-  renderAll();
+  renderCombatAll();
 }
 
 function onEndTurn() {
-  if (state.phase !== 'player') return;
+  if (!state || state.phase !== 'player') return;
   sfx.turnEnd();
 
   beginEnemyTurn(state);
-  renderAll();
+  renderCombatAll();
 
   schedule(() => {
     const events = resolveEnemyAction(state);
@@ -951,21 +1658,17 @@ function onEndTurn() {
         case 'enemy_stun_skipped':
           spawnFloat(dom.enemyFloats, 'STUNNED', 'stun', 0);
           break;
-
         case 'enemy_cancelled_skipped':
           sfx.distractWhoosh();
           showComicCallout(evt.callout || 'HUH?!');
           spawnFloat(dom.enemyFloats, 'CANCELLED!', 'poise', 0);
           break;
-
         case 'comic_callout':
           showComicCallout(evt.text);
           break;
-
         case 'hero_callout':
           showHeroCallout(evt.text);
           break;
-
         case 'enemy_flex':
           sfx.blockClang();
           schedule(() => sfx.dazzledSparkle(), 130);
@@ -974,7 +1677,6 @@ function onEndTurn() {
             spawnFloat(dom.enemyFloats, `+${evt.strengthGain} STR`, 'str', 30);
           }
           break;
-
         case 'enemy_attack':
           retriggerClass(dom.enemyFrame, 'enemy-lunge');
           retriggerClass(dom.battleShell, evt.hpLost > 0 ? 'shake-heavy' : 'shake-light');
@@ -996,11 +1698,9 @@ function onEndTurn() {
             }, 180);
           }
           break;
-
         case 'enemy_enraged':
           enragedOnRiposte = true;
           break;
-
         case 'riposte_counter':
           schedule(() => {
             sfx.counterPunch();
@@ -1023,21 +1723,18 @@ function onEndTurn() {
           }, 260);
           if (evt.brokenNow) brokeOnRiposte = true;
           break;
-
         case 'victory':
           schedule(() => sfx.victory(), 420);
           break;
-
         case 'defeat':
           schedule(() => sfx.defeat(), 240);
           break;
-
         default:
           break;
       }
     });
 
-    renderAll();
+    renderCombatAll();
 
     if (state.phase === 'victory' || state.phase === 'defeat') return;
 
@@ -1061,7 +1758,7 @@ function onEndTurn() {
           sfx.cardDraw(i * 0.055);
         }
       }
-      renderAll();
+      renderCombatAll();
     }, nextTurnDelay);
   }, 340);
 }
@@ -1078,9 +1775,11 @@ function openPileModal(title, note, cards, sortAlpha = false) {
   list.forEach((card) => {
     const li = document.createElement('li');
     li.className = 'pile-item';
-    if (card.def.type === 'status' || card.def.type === 'junk') li.classList.add('pile-item-status');
+    if (card.def.type === 'status' || card.def.type === 'junk' || card.def.type === 'scar') {
+      li.classList.add('pile-item-status');
+    }
     if (card.def.signature) li.classList.add('pile-item-signature');
-    const titleStr = formatCardTitle(state, card.def.name);
+    const titleStr = state ? formatCardTitle(state, card.def.name) : card.def.name;
     const costStr = card.def.unplayable ? '✖' : String(card.def.cost);
     li.innerHTML = `
       <div class="pile-item-left">
@@ -1095,35 +1794,33 @@ function openPileModal(title, note, cards, sortAlpha = false) {
   dom.pileModal.classList.remove('hidden');
 }
 
-// Event Listeners
-dom.enemyIntent.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (hasTrait(state.hero, 'forgot_glasses') && !state.intentRevealed) {
-    state.intentRevealed = true;
-    sfx.squintClick();
-    showHeroCallout('*SQUINTS HARD*');
-    renderEnemy();
-  }
+// ============================================================================
+// GLOBAL EVENT LISTENERS & DEBUG GPS BAR
+// ============================================================================
+[dom.tabArrival, dom.tabWardrobe, dom.tabLedger].forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.cardSelect();
+    setScreen(btn.dataset.tab);
+  });
 });
 
-dom.playSelectedBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (state.selectedUid) {
-    executePlayCard(state.selectedUid);
-  }
+dom.gpsRefreshBtn.addEventListener('click', async () => {
+  gpsToast = 'Checking GPS coordinates…';
+  renderArrivalScreen();
+  const res = await detectRealLocation(world);
+  gpsToast = res.ok
+    ? `Arrived at ${res.location.street}, ${res.location.suburb}!`
+    : res.reason;
+  renderArrivalScreen();
 });
 
-dom.endTurnBtn.addEventListener('click', onEndTurn);
-
-dom.rematchBtn.addEventListener('click', () => {
-  if (state.phase === 'defeat') {
-    openHeirSelection(bloodline.generation + 1);
-  } else {
-    startNewBattle();
-  }
+dom.backArrivalBtn.addEventListener('click', () => {
+  clearTimers();
+  dom.endModal.classList.add('hidden');
+  state = null;
+  setScreen('arrival');
 });
 
-dom.resetBtn.addEventListener('click', startNewBattle);
 dom.bloodlineBtn.addEventListener('click', openBloodlineModal);
 dom.heroHudPortrait.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1137,90 +1834,178 @@ dom.muteBtn.addEventListener('click', () => {
 });
 
 dom.devToggle.addEventListener('click', () => {
-  const open = dom.devBar.classList.toggle('hidden');
-  dom.devToggle.setAttribute('aria-expanded', String(!open));
+  const closed = dom.devBar.classList.toggle('hidden');
+  dom.devToggle.setAttribute('aria-expanded', String(!closed));
+});
+
+// Debug GPS Spoofing & World Actions
+function handleSpoof(presetKey) {
+  sfx.cardSelect();
+  spoofWorldLocation(world, presetKey);
+  gpsToast = `DEV GPS spoofed to ${world.location.street}, ${world.location.suburb}!`;
+  if (activeScreen === 'combat') {
+    clearTimers();
+    dom.endModal.classList.add('hidden');
+    state = null;
+  }
+  setScreen('arrival');
+}
+
+dom.devGpsNambour.addEventListener('click', () => handleSpoof('nambour'));
+dom.devGpsShinjuku.addEventListener('click', () => handleSpoof('shinjuku'));
+dom.devGpsIstanbul.addEventListener('click', () => handleSpoof('istanbul'));
+dom.devGpsRandom.addEventListener('click', () => handleSpoof('random'));
+
+dom.devForceEncounter.addEventListener('click', () => {
+  sfx.cardSelect();
+  rollArrivalEncounter(world, true);
+  gpsToast = `DEV: Forced fresh Arrival Encounter (${world.activeEncounter.type})!`;
+  if (activeScreen === 'combat') {
+    clearTimers();
+    dom.endModal.classList.add('hidden');
+    state = null;
+  }
+  setScreen('arrival');
+});
+
+dom.devGrantIntel.addEventListener('click', () => {
+  const terr = ensureTerritory(world, world.location.suburb);
+  terr.intel = 3;
+  saveWorld(world);
+  sfx.coinSteal();
+  gpsToast = `DEV: Granted +3 Boss Intel in ${terr.name}! Overlord unlocked!`;
+  if (activeScreen !== 'combat') {
+    setScreen('arrival');
+  }
+});
+
+dom.devWeeklyWipe.addEventListener('click', () => {
+  const newWeek = triggerWeeklyBossWipe(world);
+  sfx.enrageRoar();
+  gpsToast = `DEV: Weekly Boss Wipe! Rival Factions took over (${newWeek})!`;
+  if (activeScreen === 'combat') {
+    clearTimers();
+    dom.endModal.classList.add('hidden');
+    state = null;
+  }
+  setScreen('ledger');
 });
 
 dom.devHeirs.addEventListener('click', () => {
   openHeirSelection(bloodline.generation + 1);
 });
 
+// Combat Controls & Combat Dev Helpers
+dom.enemyIntent.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (state && hasTrait(state.hero, 'forgot_glasses') && !state.intentRevealed) {
+    state.intentRevealed = true;
+    sfx.squintClick();
+    showHeroCallout('*SQUINTS HARD*');
+    renderEnemy();
+  }
+});
+
+dom.playSelectedBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (state && state.selectedUid) executePlayCard(state.selectedUid);
+});
+
+dom.endTurnBtn.addEventListener('click', onEndTurn);
+
+dom.rematchBtn.addEventListener('click', () => {
+  dom.endModal.classList.add('hidden');
+  if (lastOutcomeSummary?.type === 'overlord_death') {
+    openHeirSelection(bloodline.generation + 1);
+  } else {
+    state = null;
+    setScreen('arrival');
+  }
+});
+
+dom.endWardrobeBtn.addEventListener('click', () => {
+  dom.endModal.classList.add('hidden');
+  state = null;
+  setScreen('wardrobe');
+});
+
 dom.devBreakPoise.addEventListener('click', () => {
+  if (!state) return;
   const evts = devForcePoiseBreak(state);
   if (evts) {
     triggerPoiseBreakJuice();
-    renderAll();
+    renderCombatAll();
   }
 });
 
 dom.devEnrage.addEventListener('click', () => {
+  if (!state) return;
   const evts = devTriggerEnrage(state);
   if (evts) {
     triggerEnrageJuice();
-    renderAll();
+    renderCombatAll();
   }
 });
 
 dom.devEnergy.addEventListener('click', () => {
+  if (!state) return;
   devRefillEnergy(state);
   retriggerClass(dom.energyOrb, 'pulse');
-  renderAll();
+  renderCombatAll();
 });
 
 dom.devWin.addEventListener('click', () => {
+  if (!state) return;
   state.enemy.hp = 0;
   state.phase = 'victory';
   sfx.victory();
-  renderAll();
+  renderCombatAll();
 });
 
 dom.devLose.addEventListener('click', () => {
+  if (!state) return;
   state.player.hp = 0;
   state.phase = 'defeat';
   sfx.defeat();
-  renderAll();
+  renderCombatAll();
 });
 
 dom.drawPileBtn.addEventListener('click', () => {
+  if (!state) return;
   openPileModal('Draw Pile', 'Cards remaining in your draw pile (order hidden).', state.drawPile, true);
 });
 
 dom.discardPileBtn.addEventListener('click', () => {
+  if (!state) return;
   openPileModal('Discard Pile', 'Recently played, discarded, or status cards.', state.discardPile, false);
 });
 
 dom.exhaustPileBtn.addEventListener('click', () => {
+  if (!state) return;
   openPileModal('Exhausted', 'Removed from this battle.', state.exhaustPile, false);
 });
 
-dom.pileModalClose.addEventListener('click', () => {
-  dom.pileModal.classList.add('hidden');
-});
-
+dom.pileModalClose.addEventListener('click', () => dom.pileModal.classList.add('hidden'));
 dom.pileModal.addEventListener('click', (e) => {
-  if (e.target === dom.pileModal) {
-    dom.pileModal.classList.add('hidden');
-  }
+  if (e.target === dom.pileModal) dom.pileModal.classList.add('hidden');
 });
 
-dom.bloodlineModalClose.addEventListener('click', () => {
-  dom.bloodlineModal.classList.add('hidden');
-});
-
+dom.bloodlineModalClose.addEventListener('click', () => dom.bloodlineModal.classList.add('hidden'));
 dom.bloodlineModal.addEventListener('click', (e) => {
-  if (e.target === dom.bloodlineModal) {
-    dom.bloodlineModal.classList.add('hidden');
-  }
+  if (e.target === dom.bloodlineModal) dom.bloodlineModal.classList.add('hidden');
 });
 
 dom.battleShell.addEventListener('click', () => {
-  if (state.selectedUid) {
+  if (state && state.selectedUid) {
     state.selectedUid = null;
     renderConduit();
     renderHand();
   }
 });
 
-// Initial render
+// Boot directly into Arrival-First Home Screen!
 syncMuteUI();
-startNewBattle();
+if (!world.activeEncounter) {
+  rollArrivalEncounter(world, false);
+}
+setScreen('arrival');

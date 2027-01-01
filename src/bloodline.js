@@ -114,10 +114,23 @@ export function toRoman(num) {
   return out;
 }
 
-export function getHeroMaxHp(hero) {
+export const GYM_UPGRADES = [
+  { id: 'ironJaw', name: 'Iron Jaw Sparring', maxLevel: 3, baseCost: 40, desc: '+5 Max HP for all future Heirs' },
+  { id: 'heavyBag', name: 'Garage Heavy Bag', maxLevel: 3, baseCost: 55, desc: '+1 Base Attack DMG for all Heirs' },
+  { id: 'wristTape', name: 'Reinforced Tape', maxLevel: 3, baseCost: 45, desc: '+2 Starting Block each fight' },
+];
+
+export function getGymUpgradeCost(bloodline, upgradeId) {
+  const spec = GYM_UPGRADES.find((u) => u.id === upgradeId);
+  const lvl = bloodline.gymUpgrades?.[upgradeId] || 0;
+  return spec.baseCost + lvl * 25;
+}
+
+export function getHeroMaxHp(hero, bloodline = null) {
   const base = hero.baseHp || 60;
+  const gymBonus = (bloodline?.gymUpgrades?.ironJaw || 0) * 5;
   const penalty = hero.traits.includes('main_character') ? 10 : 0;
-  return Math.max(30, base - penalty);
+  return Math.max(30, base + gymBonus - penalty);
 }
 
 export function hasTrait(hero, traitId) {
@@ -128,7 +141,24 @@ function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-export function generateHeirCandidates(generation, varekKilledPrevGen = false) {
+function hydrateHeroFields(hero, bloodline = null) {
+  const maxHp = getHeroMaxHp(hero, bloodline);
+  hero.maxHp = maxHp;
+  if (typeof hero.currentHp !== 'number' || hero.currentHp <= 0) {
+    hero.currentHp = maxHp;
+  } else {
+    hero.currentHp = Math.min(hero.currentHp, maxHp);
+  }
+  hero.scars = Number(hero.scars || 0);
+  hero.tonicActive = Boolean(hero.tonicActive);
+  hero.scrollCards = Array.isArray(hero.scrollCards) ? hero.scrollCards : [];
+  hero.cardUpgrades = hero.cardUpgrades && typeof hero.cardUpgrades === 'object'
+    ? hero.cardUpgrades
+    : { jabBonus: 0, coneBonus: 0 };
+  return hero;
+}
+
+export function generateHeirCandidates(generation, varekKilledPrevGen = false, bloodline = null) {
   const pool = [...ALL_TRAIT_IDS].sort(() => Math.random() - 0.5);
 
   if (varekKilledPrevGen) {
@@ -166,23 +196,25 @@ export function generateHeirCandidates(generation, varekKilledPrevGen = false) {
       cursor += 1;
     }
 
-    const hero = {
-      id: `hero_g${generation}_${Date.now()}_${i}`,
-      name: `${first} ${FAMILY_NAME}`,
-      gender,
-      look: rollBrawlerLook(gender, {
-        topStyle: shuffledTops[i],
-        accentIndex: shuffledAccents[i],
-        headgear: i % 2 === 0 ? 'sweatband' : 'bandana',
-      }),
-      generation,
-      classId: brawlerClass.id,
-      className: brawlerClass.name,
-      baseHp: brawlerClass.baseHp,
-      traits,
-      wins: 0,
-    };
-    hero.maxHp = getHeroMaxHp(hero);
+    const hero = hydrateHeroFields(
+      {
+        id: `hero_g${generation}_${Date.now()}_${i}`,
+        name: `${first} ${FAMILY_NAME}`,
+        gender,
+        look: rollBrawlerLook(gender, {
+          topStyle: shuffledTops[i],
+          accentIndex: shuffledAccents[i],
+          headgear: i % 2 === 0 ? 'sweatband' : 'bandana',
+        }),
+        generation,
+        classId: brawlerClass.id,
+        className: brawlerClass.name,
+        baseHp: brawlerClass.baseHp,
+        traits,
+        wins: 0,
+      },
+      bloodline
+    );
     candidates.push(hero);
   }
 
@@ -193,24 +225,11 @@ function createInitialBloodline() {
   const starterTrait = pickRandom(ALL_TRAIT_IDS);
   const gender = Math.random() < 0.5 ? 'male' : 'female';
   const first = gender === 'female' ? 'Roxanne' : 'Dirk';
-  const hero = {
-    id: `hero_g1_${Date.now()}`,
-    name: `${first} ${FAMILY_NAME}`,
-    gender,
-    look: rollBrawlerLook(gender),
+  const bloodline = {
     generation: 1,
-    classId: 'alley_pugilist',
-    className: 'Alley Pugilist',
-    baseHp: 60,
-    traits: [starterTrait],
-    wins: 0,
-  };
-  hero.maxHp = getHeroMaxHp(hero);
-
-  return {
-    generation: 1,
-    gold: 0,
-    currentHero: hero,
+    gold: 25,
+    gymUpgrades: { ironJaw: 0, heavyBag: 0, wristTape: 0 },
+    currentHero: null,
     nemesis: {
       varekKilledPrevGen: false,
       lastSlainName: null,
@@ -219,6 +238,22 @@ function createInitialBloodline() {
     heirlooms: [],
     fallen: [],
   };
+  bloodline.currentHero = hydrateHeroFields(
+    {
+      id: `hero_g1_${Date.now()}`,
+      name: `${first} ${FAMILY_NAME}`,
+      gender,
+      look: rollBrawlerLook(gender),
+      generation: 1,
+      classId: 'alley_pugilist',
+      className: 'Alley Pugilist',
+      baseHp: 60,
+      traits: [starterTrait],
+      wins: 0,
+    },
+    bloodline
+  );
+  return bloodline;
 }
 
 export function loadBloodline() {
@@ -235,6 +270,11 @@ export function loadBloodline() {
       saveBloodline(fresh);
       return fresh;
     }
+    parsed.gymUpgrades = {
+      ironJaw: Number(parsed.gymUpgrades?.ironJaw || 0),
+      heavyBag: Number(parsed.gymUpgrades?.heavyBag || 0),
+      wristTape: Number(parsed.gymUpgrades?.wristTape || 0),
+    };
     parsed.currentHero.traits = parsed.currentHero.traits.filter((id) => Boolean(HEIR_TRAITS[id]));
     if (parsed.currentHero.traits.length === 0) {
       parsed.currentHero.traits = [pickRandom(ALL_TRAIT_IDS)];
@@ -245,9 +285,9 @@ export function loadBloodline() {
         : 'male';
       parsed.currentHero.gender = inferredGender;
       parsed.currentHero.look = rollBrawlerLook(inferredGender);
-      saveBloodline(parsed);
     }
-    parsed.currentHero.maxHp = getHeroMaxHp(parsed.currentHero);
+    hydrateHeroFields(parsed.currentHero, parsed);
+    saveBloodline(parsed);
     return parsed;
   } catch {
     return createInitialBloodline();
@@ -262,33 +302,59 @@ export function saveBloodline(bloodline) {
   }
 }
 
-export function recordVictory(bloodline, locationName = 'Nambour') {
-  const baseGold = 50;
+export function restAtSanctuary(bloodline) {
+  const hero = bloodline.currentHero;
+  const clearedScars = hero.scars || 0;
+  hero.scars = 0;
+  hero.maxHp = getHeroMaxHp(hero, bloodline);
+  hero.currentHp = hero.maxHp;
+  saveBloodline(bloodline);
+  return { clearedScars, healedTo: hero.maxHp };
+}
+
+export function buyGymUpgrade(bloodline, upgradeId) {
+  const spec = GYM_UPGRADES.find((u) => u.id === upgradeId);
+  if (!spec) return { ok: false, reason: 'Unknown upgrade.' };
+  const lvl = bloodline.gymUpgrades[upgradeId] || 0;
+  if (lvl >= spec.maxLevel) return { ok: false, reason: 'Already maxed!' };
+  const cost = getGymUpgradeCost(bloodline, upgradeId);
+  if (bloodline.gold < cost) return { ok: false, reason: `Need ${cost}G.` };
+
+  bloodline.gold -= cost;
+  bloodline.gymUpgrades[upgradeId] = lvl + 1;
+  bloodline.currentHero.maxHp = getHeroMaxHp(bloodline.currentHero, bloodline);
+  if (upgradeId === 'ironJaw') {
+    bloodline.currentHero.currentHp = Math.min(
+      bloodline.currentHero.maxHp,
+      bloodline.currentHero.currentHp + 5
+    );
+  }
+  saveBloodline(bloodline);
+  return { ok: true, newLevel: lvl + 1, cost };
+}
+
+export function recordStreetAmbushLoss(bloodline) {
+  const hero = bloodline.currentHero;
+  hero.scars = (hero.scars || 0) + 1;
+  // Non-lethal retreat: hero escapes bruised at 25% HP with 1 new Scar card!
+  hero.currentHp = Math.max(12, Math.floor(hero.maxHp * 0.3));
+  hero.tonicActive = false;
+  hero.scrollCards = [];
+  saveBloodline(bloodline);
+  return { totalScars: hero.scars };
+}
+
+export function recordVictory(bloodline, baseGold = 50, bonusGold = 0) {
   const glassesBonus = hasTrait(bloodline.currentHero, 'forgot_glasses');
-  const goldEarned = glassesBonus ? Math.round(baseGold * 1.3) : baseGold;
+  const rawTotal = baseGold + bonusGold;
+  const goldEarned = glassesBonus ? Math.round(rawTotal * 1.3) : rawTotal;
 
   bloodline.gold += goldEarned;
   bloodline.currentHero.wins = (bloodline.currentHero.wins || 0) + 1;
-  bloodline.nemesis.varekKilledPrevGen = false;
-
-  // Stamp a Regional Family Heirloom cosmetic (survives death!)
-  const heirloomId = `nambour_mustache_gen_${bloodline.generation}`;
-  let newHeirloom = null;
-  if (!bloodline.heirlooms.some((h) => h.id === heirloomId)) {
-    const today = new Date().toISOString().slice(0, 10);
-    newHeirloom = {
-      id: heirloomId,
-      name: 'Varek’s Bronze Mustache Comb',
-      location: locationName,
-      date: today,
-      generation: bloodline.generation,
-      heroName: bloodline.currentHero.name,
-    };
-    bloodline.heirlooms.unshift(newHeirloom);
-  }
-
+  bloodline.currentHero.tonicActive = false;
+  bloodline.currentHero.scrollCards = [];
   saveBloodline(bloodline);
-  return { goldEarned, glassesBonus, newHeirloom };
+  return { goldEarned, glassesBonus };
 }
 
 export function recordHeroDeath(bloodline, killerName = 'Varek, Overlord of Nambour') {
@@ -317,10 +383,11 @@ export function recordHeroDeath(bloodline, killerName = 'Varek, Overlord of Namb
 
 export function crownHeir(bloodline, chosenHeir) {
   bloodline.generation = chosenHeir.generation;
-  bloodline.currentHero = {
-    ...chosenHeir,
-    maxHp: getHeroMaxHp(chosenHeir),
-  };
+  bloodline.currentHero = hydrateHeroFields({ ...chosenHeir }, bloodline);
+  bloodline.currentHero.currentHp = bloodline.currentHero.maxHp;
+  bloodline.currentHero.scars = 0;
+  bloodline.currentHero.tonicActive = false;
+  bloodline.currentHero.scrollCards = [];
   saveBloodline(bloodline);
   return bloodline;
 }

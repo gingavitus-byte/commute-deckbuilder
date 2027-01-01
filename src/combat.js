@@ -1,4 +1,4 @@
-// Phase 2 Combat Engine — Varek, Overlord of Nambour + 10 Chaotic Rogue Legacy Heir Traits
+// Phase 3 Combat Engine — Street Ambush Misfits, Tiered Suburb Overlords, 10 Heir Traits & Scars
 
 import {
   DRAMA_QUEEN_LINES,
@@ -7,66 +7,17 @@ import {
   MAIN_CHARACTER_LINES,
 } from './bloodline.js';
 import { createCardInstance, createStarterDeck, shuffle } from './cards.js';
-
-export const VAREK_INTENTS = [
-  {
-    id: 'ego_fueled_cleave',
-    name: 'Ego-Fueled Cleave',
-    type: 'attack',
-    damage: 20,
-    block: 0,
-    strengthGain: 0,
-    addsDazzled: false,
-    warning: false,
-    detail: 'Swings with pure unchecked arrogance!',
-  },
-  {
-    id: 'blinding_flex',
-    name: 'Blinding Flex',
-    type: 'defend',
-    damage: 0,
-    block: 14,
-    strengthGain: 3,
-    addsDazzled: false,
-    warning: false,
-    detail: 'Gains +14 Block and +3 permanent Strength!',
-  },
-  {
-    id: 'over_oiled_lariat',
-    name: 'Over-Oiled Lariat',
-    type: 'attack',
-    damage: 14,
-    block: 0,
-    strengthGain: 0,
-    addsDazzled: true,
-    warning: false,
-    detail: 'Deals dmg & shuffles 1 Dazzled into your discard!',
-  },
-  {
-    id: 'cataclysmic_pose_down',
-    name: 'Cataclysmic Pose-Down',
-    type: 'attack',
-    damage: 28,
-    block: 0,
-    strengthGain: 0,
-    addsDazzled: false,
-    warning: true,
-    detail: 'WARNING! Full-Block, Break Poise, or Disrupt to survive!',
-  },
-];
+import { buildOverlordConfig } from './enemies.js';
 
 export const HAND_DRAW_COUNT = 4;
 export const PLAYER_MAX_ENERGY = 3;
-export const ENEMY_MAX_HP = 130;
-export const ENEMY_BASE_POISE = 4;
-export const ENEMY_ENRAGE_HP = Math.floor(ENEMY_MAX_HP / 2); // 65 HP (<= 50%)
 
 function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
 export function getHeroAttackBonus(state) {
-  let bonus = 0;
+  let bonus = (state.gymHeavyBag || 0) + (state.tonicActive ? 2 : 0);
   if (hasTrait(state.hero, 'no_indoor_voice')) bonus += 2;
   if (hasTrait(state.hero, 'bad_knees')) bonus += 3;
   if (state.soreLoserActive) bonus += 4;
@@ -96,32 +47,53 @@ export function formatCardTitle(state, rawName) {
   return rawName;
 }
 
-export function createCombatState(bloodline) {
+export function createCombatState(bloodline, enemyConfig = null) {
   const hero = bloodline.currentHero;
-  const soreLoserActive =
-    hasTrait(hero, 'sore_loser') && Boolean(bloodline.nemesis?.varekKilledPrevGen);
+  const cfg = enemyConfig || buildOverlordConfig('Nambour', 'default', 1, null);
 
-  const extraCards = hasTrait(hero, 'kleptomaniac') ? ['stolen_milk_crate'] : [];
+  const soreLoserActive =
+    hasTrait(hero, 'sore_loser') &&
+    (Boolean(cfg.isKingslayer) || (cfg.isOverlord && Boolean(bloodline.nemesis?.varekKilledPrevGen)));
+
+  const extraCards = [];
+  if (hasTrait(hero, 'kleptomaniac')) extraCards.push('stolen_milk_crate');
+  for (let s = 0; s < (hero.scars || 0); s += 1) {
+    extraCards.push('scar');
+  }
+  if (Array.isArray(hero.scrollCards)) {
+    hero.scrollCards.forEach((id) => extraCards.push(id));
+  }
+
   const deck = shuffle(createStarterDeck(extraCards));
 
-  const playerMaxHp = getHeroMaxHp(hero);
+  const playerMaxHp = getHeroMaxHp(hero, bloodline);
+  const startHp = Math.min(playerMaxHp, Math.max(1, hero.currentHp || playerMaxHp));
   const turn1BonusEnergy =
     (hasTrait(hero, 'main_character') ? 1 : 0) +
-    (hasTrait(hero, 'caffeinated') ? 1 : 0);
+    (hasTrait(hero, 'caffeinated') ? 1 : 0) +
+    (hero.tonicActive ? 1 : 0);
 
-  const enemyMaxPoise = ENEMY_BASE_POISE + (hasTrait(hero, 'no_indoor_voice') ? 1 : 0);
+  const enemyMaxPoise = cfg.poise + (hasTrait(hero, 'no_indoor_voice') ? 1 : 0);
+  const enrageThreshold = cfg.hasEnrage ? Math.floor(cfg.hp / 2) : 0;
 
   const state = {
     turn: 1,
     phase: 'player', // 'player' | 'enemy' | 'victory' | 'defeat'
     hero,
+    enemyConfig: cfg,
+    isOverlordFight: Boolean(cfg.isOverlord),
+    gymHeavyBag: bloodline.gymUpgrades?.heavyBag || 0,
+    gymWristTape: bloodline.gymUpgrades?.wristTape || 0,
+    tonicActive: Boolean(hero.tonicActive),
+    jabBonus: hero.cardUpgrades?.jabBonus || 0,
+    coneBonus: hero.cardUpgrades?.coneBonus || 0,
     soreLoserActive,
     intentRevealed: !hasTrait(hero, 'forgot_glasses'),
     turn1StolenGold: hasTrait(hero, 'kleptomaniac') ? 15 : 0,
     player: {
-      hp: playerMaxHp,
+      hp: startHp,
       maxHp: playerMaxHp,
-      block: 0,
+      block: (bloodline.gymUpgrades?.wristTape || 0) * 2,
       energy: PLAYER_MAX_ENERGY + turn1BonusEnergy,
       maxEnergy: PLAYER_MAX_ENERGY,
       nextTurnBonusEnergy: 0,
@@ -129,15 +101,28 @@ export function createCombatState(bloodline) {
       trippedFirstHit: false,
     },
     enemy: {
-      name: 'Varek, Overlord of Nambour',
-      shortName: 'Varek',
-      subtitle: 'Self-Proclaimed Tier I Overlord',
-      hp: ENEMY_MAX_HP,
-      maxHp: ENEMY_MAX_HP,
-      block: 0,
-      strength: 0,
+      name: cfg.name,
+      shortName: cfg.shortName,
+      subtitle: cfg.subtitle,
+      portrait: cfg.portrait,
+      isOverlord: Boolean(cfg.isOverlord),
+      isKingslayer: Boolean(cfg.isKingslayer),
+      nemesisTaunt: cfg.nemesisTaunt || null,
+      hp: cfg.hp,
+      maxHp: cfg.hp,
+      block: cfg.startBlock || 0,
+      strength: cfg.startStrength || 0,
       poise: enemyMaxPoise,
       maxPoise: enemyMaxPoise,
+      hasEnrage: Boolean(cfg.hasEnrage),
+      enrageThreshold,
+      enrageStrength: cfg.enrageStrength || 3,
+      enrageBlock: cfg.enrageBlock || 0,
+      attackBlockGain: cfg.attackBlockGain || 0,
+      poisonBurn: cfg.poisonBurn || 0,
+      stunName: cfg.stunName || 'Cape Tangled!',
+      stunDetail: cfg.stunDetail || 'Takes 1.5× damage this turn.',
+      intents: cfg.intents,
       broken: false,
       brokenDuringEnemyTurn: false,
       enraged: false,
@@ -154,11 +139,7 @@ export function createCombatState(bloodline) {
     selectedUid: null,
     statusMessage: soreLoserActive
       ? 'SORE LOSER VENGEANCE! +4 attack dmg & +1 extra Poise on Turn 1!'
-      : hasTrait(hero, 'kleptomaniac')
-        ? 'Kleptomaniac! Yoinked +15 Gold (kept even on defeat), lugging a Stolen Milk Crate!'
-        : hasTrait(hero, 'forgot_glasses')
-          ? 'Forgot your glasses! Tap the blurred Intent badge to squint!'
-          : 'Varek oils his pauldrons and winds up an Ego-Fueled Cleave!',
+      : cfg.introMsg || `${cfg.shortName} squares up! Tap a card to ready.`,
     stats: {
       cardsPlayed: 0,
       poiseBreaks: 0,
@@ -175,7 +156,7 @@ export function getCurrentIntent(state) {
   if (state.enemy.broken) {
     return {
       id: 'stunned',
-      name: 'Cape Tangled!',
+      name: state.enemy.stunName,
       type: 'stunned',
       damage: 0,
       totalDamage: 0,
@@ -185,7 +166,7 @@ export function getCurrentIntent(state) {
       warning: false,
       tag: 'STUNNED · 1.5× DMG',
       subtag: null,
-      detail: 'Tripped over his velvet cape! Takes 1.5× damage this turn.',
+      detail: state.enemy.stunDetail,
     };
   }
 
@@ -204,12 +185,13 @@ export function getCurrentIntent(state) {
       tag: isThroat ? 'BUFF CANCELLED' : 'CONFUSED',
       subtag: 'SKIP TURN',
       detail: isThroat
-        ? 'Throat Jab ruined his dramatic flex!'
+        ? 'Throat Jab ruined their buff!'
         : 'Turned around looking for nothing!',
     };
   }
 
-  const base = VAREK_INTENTS[state.enemy.intentIndex % VAREK_INTENTS.length];
+  const intents = state.enemy.intents;
+  const base = intents[state.enemy.intentIndex % intents.length];
   let totalDamage = 0;
 
   if (base.type === 'attack') {
@@ -240,6 +222,8 @@ export function getCurrentIntent(state) {
       subtag = '⚠ DANGER';
     } else if (base.addsDazzled) {
       subtag = '+1 DAZZLED';
+    } else if (state.enemy.poisonBurn > 0) {
+      subtag = `+${state.enemy.poisonBurn} OIL`;
     } else if (state.enemy.strength > 0) {
       subtag = `BASE ${base.damage} +${state.enemy.strength}`;
     }
@@ -261,6 +245,8 @@ export function getCardContext(state) {
     enemyBuffing: intent.type === 'defend',
     attackBonus: getHeroAttackBonus(state),
     turn1PoiseBonus: getTurn1PoiseBonus(state),
+    jabBonus: state.jabBonus || 0,
+    coneBonus: state.coneBonus || 0,
   };
 }
 
@@ -308,11 +294,14 @@ function shuffleHandInPlace(hand) {
 }
 
 function checkPhase2Enrage(state) {
-  if (state.enemy.enraged) return false;
-  if (state.enemy.hp <= 0 || state.enemy.hp > ENEMY_ENRAGE_HP) return false;
+  if (!state.enemy.hasEnrage || state.enemy.enraged) return false;
+  if (state.enemy.hp <= 0 || state.enemy.hp > state.enemy.enrageThreshold) return false;
 
   state.enemy.enraged = true;
-  state.enemy.strength += 3;
+  state.enemy.strength += state.enemy.enrageStrength;
+  if (state.enemy.enrageBlock > 0) {
+    state.enemy.block += state.enemy.enrageBlock;
+  }
   state.enemy.poise = state.enemy.maxPoise;
   state.enemy.broken = false;
   state.enemy.brokenDuringEnemyTurn = false;
@@ -381,7 +370,6 @@ export function playCard(state, uid) {
   const events = [];
   const ctx = getCardContext(state);
 
-  // Spend energy & move card out of hand
   state.player.energy -= effectiveCost;
   state.hand.splice(idx, 1);
   state.selectedUid = null;
@@ -395,20 +383,17 @@ export function playCard(state, uid) {
 
   events.push({ type: 'card_played', card });
 
-  // Trait #5: Caffeinated to the Eyeballs — shuffle remaining hand order after every card played
   if (hasTrait(state.hero, 'caffeinated') && state.hand.length >= 2) {
     shuffleHandInPlace(state.hand);
     events.push({ type: 'hand_shuffled' });
   }
 
-  // Status card: Dazzled clears on play & exhausts
   if (def.id === 'dazzled') {
     events.push({ type: 'dazzled_cleared' });
     state.statusMessage = 'Shook off Dazzled! Your vision clears (Exhausted).';
     return events;
   }
 
-  // 0. Slap of Disrespect strips ALL enemy Block BEFORE dealing damage
   let strippedBlock = 0;
   if (def.stripsAllBlock && state.enemy.block > 0) {
     strippedBlock = state.enemy.block;
@@ -416,30 +401,28 @@ export function playCard(state, uid) {
     events.push({ type: 'enemy_block_stripped', amount: strippedBlock });
   }
 
-  // 1. Block gain (+ Trait #4 Bad Knees: crack SFX & 1 self-damage!)
   if (def.block > 0) {
-    state.player.block += def.block;
-    events.push({ type: 'player_block', amount: def.block });
+    const blockAmount = def.block + (def.id === 'cone_block' ? state.coneBonus : 0);
+    state.player.block += blockAmount;
+    events.push({ type: 'player_block', amount: blockAmount });
 
     if (hasTrait(state.hero, 'bad_knees')) {
       state.player.hp = Math.max(0, state.player.hp - 1);
       events.push({ type: 'bad_knees_crack', amount: 1 });
       if (state.player.hp <= 0) {
         state.phase = 'defeat';
-        state.statusMessage = 'Your Bad Knees gave out mid-block! Tragic end to the generation.';
+        state.statusMessage = 'Your Bad Knees gave out mid-block!';
         events.push({ type: 'defeat' });
         return events;
       }
     }
   }
 
-  // 2. Bob & Weave counter-punch stance
   if (def.id === 'bob_and_weave') {
     state.player.riposteStacks += 1;
     events.push({ type: 'counter_ready', stacks: state.player.riposteStacks });
   }
 
-  // 3. Signature Intent Cancellation ("What's That Behind You?" or "Throat Jab" vs Buff/Block)
   let cancelledBuff = false;
   if (def.cancelsIntent && !state.enemy.broken) {
     state.enemy.intentCancelled = true;
@@ -455,14 +438,14 @@ export function playCard(state, uid) {
     events.push({ type: 'intent_cancelled', reason: 'throat_jab' });
   }
 
-  // 4. Damage (+ Trait #3 Main Character Syndrome one-liner on any attack)
   let triggeredEnrage = false;
   if (def.type === 'attack' && hasTrait(state.hero, 'main_character')) {
     events.push({ type: 'hero_callout', text: pickRandom(MAIN_CHARACTER_LINES) });
   }
 
   if (def.damage > 0) {
-    const dmgResult = applyDamageToEnemy(state, def.damage, true);
+    const baseDmg = def.damage + (def.id === 'one_two_jab' ? state.jabBonus : 0);
+    const dmgResult = applyDamageToEnemy(state, baseDmg, true);
     triggeredEnrage = dmgResult.triggeredEnrage;
     const sfxMap = {
       folding_chair: 'chair',
@@ -471,6 +454,7 @@ export function playCard(state, uid) {
       low_blow: 'low_blow',
       throat_jab: 'dirty_jab',
       crow_peck: 'dirty_jab',
+      pocket_sand_scroll: 'dirty_jab',
     };
     events.push({
       type: 'enemy_damaged',
@@ -483,7 +467,6 @@ export function playCard(state, uid) {
     }
   }
 
-  // Trait #2: Dodgy Kebab — playing ANY 2-Energy card triggers synth-fart & 4 toxic bonus dmg!
   let kebabTriggered = false;
   if (hasTrait(state.hero, 'dodgy_kebab') && def.cost === 2 && state.enemy.hp > 0) {
     kebabTriggered = true;
@@ -495,7 +478,6 @@ export function playCard(state, uid) {
     }
   }
 
-  // 5. Signature Debuffs (Weak / Blind)
   if (def.appliesWeak && state.enemy.hp > 0) {
     state.enemy.weak = true;
     events.push({ type: 'enemy_debuff', debuff: 'weak' });
@@ -505,20 +487,18 @@ export function playCard(state, uid) {
     events.push({ type: 'enemy_debuff', debuff: 'blind' });
   }
 
-  // 6. Signature Comic-Book Boss Callouts
   if (state.enemy.hp > 0 && !triggeredEnrage) {
     if (def.id === 'slap_of_disrespect') {
       events.push({ type: 'comic_callout', text: strippedBlock > 0 ? 'MY GUARD!!' : 'HOW DARE YOU!' });
     } else if (def.id === 'low_blow') {
       events.push({ type: 'comic_callout', text: 'NOT COOL!' });
-    } else if (def.id === 'crow_peck') {
+    } else if (def.id === 'crow_peck' || def.id === 'pocket_sand_scroll') {
       events.push({ type: 'comic_callout', text: 'MY EYES!' });
     } else if (def.id === 'throat_jab') {
       events.push({ type: 'comic_callout', text: cancelledBuff ? 'GACK!!' : 'COUGH!' });
     }
   }
 
-  // 7. Poise Break (+ Trait #9 Sore Loser: +1 extra Poise on Turn 1 attacks)
   let poiseAmount = def.poiseBreak || 0;
   if (def.poiseBreakAttacking && ctx.enemyAttacking && !ctx.enemyBroken) {
     poiseAmount = def.poiseBreakAttacking;
@@ -540,7 +520,6 @@ export function playCard(state, uid) {
     }
   }
 
-  // 8. Energy & Card Draw (Catch Your Breath / What's That Behind You?)
   if (def.gainEnergy) {
     state.player.energy += def.gainEnergy;
     events.push({ type: 'energy_gained', amount: def.gainEnergy });
@@ -550,58 +529,59 @@ export function playCard(state, uid) {
     events.push({ type: 'cards_drawn', count: drawn.length, exhaust: def.exhaust });
   }
 
-  // Narration
   const kebabSuffix = kebabTriggered ? ' (+4 Dodgy Kebab gas!)' : '';
+  const foe = state.enemy.shortName;
   if (triggeredEnrage) {
-    state.statusMessage = `BEHOLD MY FINAL FLEX! Varek enrages (+3 STR) and resets Poise to ${state.enemy.maxPoise}!`;
+    state.statusMessage = `BEHOLD MY FINAL FLEX! ${foe} enrages (+${state.enemy.enrageStrength} STR) & resets Poise!`;
   } else if (events.some((e) => e.type === 'poise_broken')) {
-    state.statusMessage = `POISE BROKEN! Varek trips on his velvet cape — STUNNED (1.5× DMG)!${kebabSuffix}`;
+    state.statusMessage = `POISE BROKEN! ${foe} is STUNNED (${state.enemy.stunName} · 1.5× DMG)!${kebabSuffix}`;
   } else if (def.id === 'slap_of_disrespect') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
     state.statusMessage = strippedBlock > 0
       ? `SLAP! Stripped ${strippedBlock} Block, dealt ${dmgEvt.finalDamage} dmg & broke ${poiseAmount} Poise!`
       : `SLAP OF DISRESPECT! Dealt ${dmgEvt.finalDamage} dmg & broke ${poiseAmount} Poise!`;
   } else if (def.id === 'whats_that') {
-    state.statusMessage = '"HUH?!" Varek turned around confused! Intent cancelled & drew 1 card (Exhausted).';
+    state.statusMessage = `"HUH?!" ${foe} turned around confused! Intent cancelled & drew 1 card.`;
   } else if (def.id === 'throat_jab') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
     state.statusMessage = cancelledBuff
-      ? `GACK! Throat Jab dealt ${dmgEvt.finalDamage} dmg, cancelled Varek's Flex & broke ${poiseAmount} Poise!`
-      : `Throat Jab dealt ${dmgEvt.finalDamage} dmg (use on Blinding Flex to cancel & break 2 Poise!).`;
+      ? `GACK! Throat Jab dealt ${dmgEvt.finalDamage} dmg, cancelled buff & broke ${poiseAmount} Poise!`
+      : `Throat Jab dealt ${dmgEvt.finalDamage} dmg.`;
   } else if (def.id === 'low_blow') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
     state.statusMessage = `NOT COOL! Low Blow dealt ${dmgEvt.finalDamage} dmg, ${poiseAmount} Poise & Weak!${kebabSuffix}`;
-  } else if (def.id === 'crow_peck') {
+  } else if (def.id === 'crow_peck' || def.id === 'pocket_sand_scroll') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `"MY EYES!" The Crow Peck dealt ${dmgEvt.finalDamage} dmg & applied Blind (-50% next atk)!`;
+    state.statusMessage = `"MY EYES!" ${def.name} dealt ${dmgEvt.finalDamage} dmg & applied Blind (-50% next atk)!`;
   } else if (def.id === 'bob_and_weave') {
     state.statusMessage = `Bob & Weave (+${def.block} Block)${hasTrait(state.hero, 'bad_knees') ? ' · *CRACK* (-1 HP)' : ''}! Counter-punch ready.`;
   } else if (def.id === 'catch_your_breath') {
     state.statusMessage = 'Caught your breath! Drew 1 card & gained +1 Energy (Exhausted).';
   } else if (def.id === 'folding_chair') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `CLANG! Folded a steel chair for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise!${kebabSuffix}`;
+    state.statusMessage = `CLANG! Folded a steel chair over ${foe} for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise!${kebabSuffix}`;
   } else if (def.id === 'trolley_charge') {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `CRASH! Trolley nailed Varek for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise!${kebabSuffix}`;
+    state.statusMessage = `CRASH! Shopping trolley nailed ${foe} for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise!${kebabSuffix}`;
   } else if (def.damage > 0) {
     const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `One-Two Jab popped Varek for ${dmgEvt.finalDamage} dmg${dmgEvt.boosted ? ' (1.5× Cape-Tangled!)' : ''}!`;
+    state.statusMessage = `One-Two Jab popped ${foe} for ${dmgEvt.finalDamage} dmg${dmgEvt.boosted ? ' (1.5× Stunned!)' : ''}!`;
   } else if (def.block > 0) {
-    state.statusMessage = `Cone Block (+${def.block} Block)${hasTrait(state.hero, 'bad_knees') ? ' · Bad Knees cracked (-1 HP)!' : '.'}`;
+    const blkAmt = def.block + (def.id === 'cone_block' ? state.coneBonus : 0);
+    state.statusMessage = `Cone Block (+${blkAmt} Block)${hasTrait(state.hero, 'bad_knees') ? ' · Bad Knees cracked (-1 HP)!' : '.'}`;
   }
 
-  // Check Victory
   if (state.enemy.hp <= 0) {
     state.phase = 'victory';
-    state.statusMessage = 'Varek yells "THIS ISN’T OVER!" and topples off the ramparts!';
+    state.statusMessage = state.enemy.isOverlord
+      ? `${foe} yells "THIS ISN’T OVER!" and topples off the ramparts!`
+      : `${foe} scrambles away down the alley!`;
     events.push({ type: 'victory' });
   }
 
   return events;
 }
 
-// Phase 1 of ending turn: discard hand & lock player controls
 export function beginEnemyTurn(state) {
   if (state.phase !== 'player') return [];
   state.phase = 'enemy';
@@ -617,10 +597,11 @@ export function beginEnemyTurn(state) {
   return [{ type: 'turn_ended', discardedCount }];
 }
 
-// Phase 2: resolve Varek's action
 export function resolveEnemyAction(state) {
   if (state.phase !== 'enemy') return [];
   const events = [];
+  const foe = state.enemy.shortName;
+  const intents = state.enemy.intents;
 
   if (state.enemy.broken) {
     state.enemy.broken = false;
@@ -628,8 +609,8 @@ export function resolveEnemyAction(state) {
     state.enemy.intentCancelled = false;
     state.enemy.cancelledReason = null;
     state.enemy.poise = state.enemy.maxPoise;
-    state.enemy.intentIndex = (state.enemy.intentIndex + 1) % VAREK_INTENTS.length;
-    state.statusMessage = `Varek untangles his cape, glares furiously, and resets ${state.enemy.maxPoise} Poise!`;
+    state.enemy.intentIndex = (state.enemy.intentIndex + 1) % intents.length;
+    state.statusMessage = `${foe} recovers and resets ${state.enemy.maxPoise} Poise!`;
     events.push({ type: 'enemy_stun_skipped' });
     return events;
   }
@@ -638,10 +619,10 @@ export function resolveEnemyAction(state) {
     const wasThroat = state.enemy.cancelledReason === 'throat_jab';
     state.enemy.intentCancelled = false;
     state.enemy.cancelledReason = null;
-    state.enemy.intentIndex = (state.enemy.intentIndex + 1) % VAREK_INTENTS.length;
+    state.enemy.intentIndex = (state.enemy.intentIndex + 1) % intents.length;
     state.statusMessage = wasThroat
-      ? 'Varek wheezes and skips his Blinding Flex!'
-      : '"Hey, nobody’s back there!" Varek wasted his turn!';
+      ? `${foe} wheezes and skips their buff!`
+      : `"Hey, nobody’s back there!" ${foe} wasted their turn!`;
     events.push({
       type: 'enemy_cancelled_skipped',
       callout: wasThroat ? '*COUGH!*' : 'HUH?!',
@@ -656,7 +637,7 @@ export function resolveEnemyAction(state) {
     if (intent.strengthGain > 0) {
       state.enemy.strength += intent.strengthGain;
     }
-    state.statusMessage = `Varek strikes ${intent.name}! +${intent.block} Block & +${intent.strengthGain} permanent STR!`;
+    state.statusMessage = `${foe} uses ${intent.name}! +${intent.block} Block${intent.strengthGain ? ` & +${intent.strengthGain} STR` : ''}!`;
     events.push({
       type: 'enemy_flex',
       block: intent.block,
@@ -677,7 +658,6 @@ export function resolveEnemyAction(state) {
       events.push({ type: 'comic_callout', text: 'OOOF...' });
     }
 
-    // Trait #10: Two Left Feet — trip on first hit taken for +2 extra damage!
     let tripped = false;
     if (hasTrait(state.hero, 'two_left_feet') && !state.player.trippedFirstHit) {
       tripped = true;
@@ -696,9 +676,20 @@ export function resolveEnemyAction(state) {
       state.stats.damageBlocked += blocked;
     }
 
+    // Tier 3/4 Toxic Gym-Oil twist adds +poisonBurn on unblocked hit
+    let poisonExtra = 0;
+    if (remaining > 0 && state.enemy.poisonBurn > 0) {
+      poisonExtra = state.enemy.poisonBurn;
+      remaining += poisonExtra;
+    }
+
+    // Tier 2/4 Faction Iron-Plate twist: boss fortifies Block on attack turns
+    if (state.enemy.attackBlockGain > 0) {
+      state.enemy.block += state.enemy.attackBlockGain;
+    }
+
     state.player.hp = Math.max(0, state.player.hp - remaining);
 
-    // Trait #6: Forgot Their Glasses — immune to Dazzled cards!
     let addedDazzled = false;
     let immuneToDazzled = false;
     if (intent.addsDazzled) {
@@ -710,7 +701,6 @@ export function resolveEnemyAction(state) {
       }
     }
 
-    // Trait #7: Drama Queen — unblocked HP damage triggers outburst & +1 Energy next turn!
     let dramaTriggered = false;
     if (remaining > 0 && state.player.hp > 0 && hasTrait(state.hero, 'drama_queen')) {
       dramaTriggered = true;
@@ -724,6 +714,7 @@ export function resolveEnemyAction(state) {
       rawDamage,
       blocked,
       hpLost: remaining,
+      poisonExtra,
       addedDazzled,
       immuneToDazzled,
       tripped,
@@ -734,12 +725,13 @@ export function resolveEnemyAction(state) {
 
     if (state.player.hp <= 0) {
       state.phase = 'defeat';
-      state.statusMessage = `Fallen to ${intent.name}! ${state.hero.name}’s bloodline must carry on.`;
+      state.statusMessage = state.enemy.isOverlord
+        ? `Slain by ${state.enemy.name}! Your bloodline must carry on.`
+        : `Overwhelmed by ${foe}! You retreat bruised with a Street Scar.`;
       events.push({ type: 'defeat' });
       return events;
     }
 
-    // Resolve Bob & Weave counter-punches if player survived
     if (state.player.riposteStacks > 0) {
       const stacks = state.player.riposteStacks;
       let anyEnrage = false;
@@ -763,37 +755,34 @@ export function resolveEnemyAction(state) {
 
       if (state.enemy.hp <= 0) {
         state.phase = 'victory';
-        state.statusMessage = 'Your Bob & Weave counter-punch KO’d Varek right off the citadel!';
+        state.statusMessage = `Your Bob & Weave counter-punch KO’d ${foe}!`;
         events.push({ type: 'victory' });
         return events;
       }
 
       if (anyEnrage) {
-        state.statusMessage = 'BEHOLD MY FINAL FLEX! Your counter-punch triggered Varek’s Phase 2 Enrage!';
+        state.statusMessage = `BEHOLD MY FINAL FLEX! Your counter-punch triggered ${foe}’s Phase 2 Enrage!`;
       } else if (state.enemy.broken) {
-        state.statusMessage = `Bob & Weave counter-punch clocked Varek and SHATTERED all ${state.enemy.maxPoise} Poise!`;
+        state.statusMessage = `Bob & Weave counter-punch SHATTERED all ${state.enemy.maxPoise} Poise!`;
       } else {
-        state.statusMessage = `Bob & Weave counter-punched Varek!${addedDazzled ? ' · +1 Dazzled!' : ''}`;
+        state.statusMessage = `Bob & Weave counter-punched ${foe}!${addedDazzled ? ' · +1 Dazzled!' : ''}`;
       }
     } else if (remaining === 0) {
-      state.statusMessage = `Full-Blocked ${intent.name}!${immuneToDazzled ? ' (Too blurry to be Dazzled!)' : addedDazzled ? ' (+1 Dazzled shuffled!)' : ''}`;
+      state.statusMessage = `Full-Blocked ${intent.name}!${immuneToDazzled ? ' (Dazzled immune!)' : addedDazzled ? ' (+1 Dazzled!)' : ''}`;
     } else {
       const extraNote = dramaTriggered
         ? ' Drama Queen: +1⚡ next turn!'
-        : tripped
-          ? ' (Tripped +2 dmg!)'
-          : immuneToDazzled
-            ? ' (Glasses-free: Dazzled immune!)'
-            : '';
+        : poisonExtra > 0
+          ? ` (+${poisonExtra} Toxic Oil!)`
+          : '';
       state.statusMessage = `${intent.name} dealt ${remaining} HP!${extraNote}`;
     }
   }
 
-  state.enemy.intentIndex = (state.enemy.intentIndex + 1) % VAREK_INTENTS.length;
+  state.enemy.intentIndex = (state.enemy.intentIndex + 1) % intents.length;
   return events;
 }
 
-// Phase 3: begin new player turn
 export function startNextPlayerTurn(state) {
   if (state.phase !== 'enemy') return [];
   state.turn += 1;
@@ -804,7 +793,6 @@ export function startNextPlayerTurn(state) {
   state.player.nextTurnBonusEnergy = 0;
   state.player.energy = state.player.maxEnergy + bonusEnergy;
 
-  // Re-blur enemy intent for "Forgot Their Glasses" each turn until tapped
   state.intentRevealed = !hasTrait(state.hero, 'forgot_glasses');
 
   const drawn = drawCards(state, HAND_DRAW_COUNT);
@@ -812,23 +800,20 @@ export function startNextPlayerTurn(state) {
 
   const nextIntent = getCurrentIntent(state);
   if (state.enemy.broken) {
-    state.statusMessage = `Turn ${state.turn} — Varek’s cape is tangled! All attacks deal 1.5× DMG!`;
+    state.statusMessage = `Turn ${state.turn} — ${state.enemy.stunName} All attacks deal 1.5× DMG!`;
   } else if (bonusEnergy > 0) {
-    state.statusMessage = `Turn ${state.turn} — Drama Queen energy (+${bonusEnergy}⚡)! Make a scene!`;
+    state.statusMessage = `Turn ${state.turn} — Drama Queen energy (+${bonusEnergy}⚡)!`;
   } else if (hasTrait(state.hero, 'forgot_glasses')) {
     state.statusMessage = `Turn ${state.turn} — Intent is blurry! Tap the Intent banner to squint.`;
   } else if (nextIntent.warning) {
-    state.statusMessage = `⚠ Turn ${state.turn} — CATACLYSMIC POSE-DOWN (${nextIntent.totalDamage} DMG)! Block, Break, or Disrupt!`;
-  } else if (nextIntent.type === 'defend') {
-    state.statusMessage = `Turn ${state.turn} — Blinding Flex (+14 Block & +3 STR)! Throat Jab cancels it!`;
+    state.statusMessage = `⚠ Turn ${state.turn} — ${nextIntent.name.toUpperCase()} (${nextIntent.totalDamage} DMG)!`;
   } else {
-    state.statusMessage = `Turn ${state.turn} — Varek telegraphs ${nextIntent.name} (${nextIntent.tag})!`;
+    state.statusMessage = `Turn ${state.turn} — ${state.enemy.shortName} telegraphs ${nextIntent.name} (${nextIntent.tag})!`;
   }
 
   return [{ type: 'player_turn_started', drawnCount: drawn.length, bonusEnergy }];
 }
 
-// Dev sandbox helpers
 export function devForcePoiseBreak(state) {
   if (state.phase !== 'player' || state.enemy.broken) return null;
   state.enemy.poise = 0;
@@ -836,16 +821,16 @@ export function devForcePoiseBreak(state) {
   state.enemy.intentCancelled = false;
   state.enemy.cancelledReason = null;
   state.stats.poiseBreaks += 1;
-  state.statusMessage = `DEV: All ${state.enemy.maxPoise} Poise shattered! Varek trips on his cape (1.5× DMG)!`;
+  state.statusMessage = `DEV: All ${state.enemy.maxPoise} Poise shattered!`;
   return [{ type: 'poise_broken' }];
 }
 
 export function devTriggerEnrage(state) {
-  if (state.phase !== 'player' || state.enemy.enraged) return null;
-  state.enemy.hp = Math.min(state.enemy.hp, ENEMY_ENRAGE_HP);
+  if (state.phase !== 'player' || !state.enemy.hasEnrage || state.enemy.enraged) return null;
+  state.enemy.hp = Math.min(state.enemy.hp, state.enemy.enrageThreshold);
   const fired = checkPhase2Enrage(state);
   if (!fired) return null;
-  state.statusMessage = `DEV: BEHOLD MY FINAL FLEX! +3 STR & Poise reset to ${state.enemy.maxPoise}!`;
+  state.statusMessage = `DEV: BEHOLD MY FINAL FLEX! +${state.enemy.enrageStrength} STR & Poise reset!`;
   return [{ type: 'enemy_enraged' }];
 }
 
