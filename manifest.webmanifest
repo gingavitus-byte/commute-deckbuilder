@@ -1,0 +1,10 @@
+{
+  "name": "Commute Deckbuilder — Combat Sandbox",
+  "short_name": "Nambour Clash",
+  "description": "1980s retro sword-and-sorcery tactical deckbuilder — Phase 1 Combat Sandbox.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#241938",
+  "theme_color": "#241938"
+}
