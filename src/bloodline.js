@@ -1,5 +1,6 @@
 // Phase 2: Generational Bloodlines, 10 Chaotic Rogue Legacy Traits, 80s Bodybuilding Looks & Nemesis Memory
 
+import { buildStarterDeckForClass, CARD_DEFINITIONS } from './cards.js';
 import { rollBrawlerLook } from './portrait.js';
 
 const STORAGE_KEY = 'commute_deckbuilder_bloodline_v2';
@@ -286,6 +287,21 @@ function hydrateHeroFields(hero, bloodline = null) {
   hero.cardUpgrades = hero.cardUpgrades && typeof hero.cardUpgrades === 'object'
     ? hero.cardUpgrades
     : { jabBonus: 0, coneBonus: 0 };
+
+  if (!Array.isArray(hero.deck) || hero.deck.length === 0) {
+    hero.deck = buildStarterDeckForClass(hero.classId);
+  } else {
+    // Sanitize saved deck entries to ensure every ID exists in CARD_DEFINITIONS
+    const sanitized = hero.deck
+      .map((entry) => {
+        const id = typeof entry === 'string' ? entry : entry?.id;
+        if (!id || !CARD_DEFINITIONS[id]) return null;
+        return { id, upgraded: Boolean(entry?.upgraded) };
+      })
+      .filter(Boolean);
+    hero.deck = sanitized.length > 0 ? sanitized : buildStarterDeckForClass(hero.classId);
+  }
+
   return hero;
 }
 
@@ -591,9 +607,69 @@ export function grantRedactedDossierReward(bloodline, bonusGold = 75) {
   return { goldEarned, glassesBonus, rareCardName: 'Redacted Dossier' };
 }
 
+export function getCardUpgradeCost(cardId) {
+  const def = CARD_DEFINITIONS[cardId];
+  return def?.upgradeCost || 40;
+}
+
+export function getCardRecruitCost(cardId) {
+  const def = CARD_DEFINITIONS[cardId];
+  return def?.recruitCost || 45;
+}
+
+export function upgradeHeroDeckCard(bloodline, deckIndex) {
+  const hero = bloodline.currentHero;
+  if (!hero || !Array.isArray(hero.deck)) return { ok: false, reason: 'No active deck.' };
+  const idx = Number(deckIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= hero.deck.length) {
+    return { ok: false, reason: 'Invalid card slot.' };
+  }
+  const entry = hero.deck[idx];
+  const def = CARD_DEFINITIONS[entry?.id];
+  if (!def) return { ok: false, reason: 'Unknown card.' };
+  if (entry.upgraded) return { ok: false, reason: `${def.upgradedName || `${def.name}+`} is already upgraded!` };
+
+  const cost = getCardUpgradeCost(def.id);
+  if (bloodline.gold < cost) {
+    return { ok: false, reason: `Need ${cost}G to train ${def.name}+.` };
+  }
+
+  bloodline.gold -= cost;
+  hero.deck[idx] = { id: def.id, upgraded: true };
+  saveBloodline(bloodline);
+  return {
+    ok: true,
+    cost,
+    cardId: def.id,
+    upgradedName: def.upgradedName || `${def.name}+`,
+  };
+}
+
+export function recruitCardToHeroDeck(bloodline, cardId) {
+  const hero = bloodline.currentHero;
+  if (!hero || !Array.isArray(hero.deck)) return { ok: false, reason: 'No active deck.' };
+  const def = CARD_DEFINITIONS[cardId];
+  if (!def) return { ok: false, reason: 'Unknown technique.' };
+  if (hero.deck.length >= 16) {
+    return { ok: false, reason: 'Deck is at max 16 cards — keep it lean!' };
+  }
+  const cost = getCardRecruitCost(cardId);
+  if (bloodline.gold < cost) {
+    return { ok: false, reason: `Need ${cost}G to learn ${def.name}.` };
+  }
+
+  bloodline.gold -= cost;
+  hero.deck.push({ id: def.id, upgraded: false });
+  saveBloodline(bloodline);
+  return { ok: true, cost, cardName: def.name };
+}
+
 export function crownHeir(bloodline, chosenHeir) {
   bloodline.generation = chosenHeir.generation;
-  bloodline.currentHero = hydrateHeroFields({ ...chosenHeir }, bloodline);
+  bloodline.currentHero = hydrateHeroFields(
+    { ...chosenHeir, deck: buildStarterDeckForClass(chosenHeir.classId) },
+    bloodline
+  );
   bloodline.currentHero.currentHp = bloodline.currentHero.maxHp;
   bloodline.currentHero.scars = 0;
   bloodline.currentHero.tonicActive = false;

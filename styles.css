@@ -5121,6 +5121,170 @@ button.intent-banner.intent-squintable {
   }
 }
 
+/* ============================================================================
+   3-ENERGY SETUP-AND-PAYOFF STATUS BADGES, UPGRADED CARDS & GYM CARD TRAINING
+   ============================================================================ */
+.offbalance-badge {
+  background: linear-gradient(180deg, #ff9f1c 0%, #c85a08 100%);
+  color: #130b1e;
+  border-color: #ffe285;
+}
+
+.muzzled-badge {
+  background: linear-gradient(180deg, #8b5cf6 0%, #4c1d95 100%);
+  color: #f3e8ff;
+  border-color: #d8b4fe;
+}
+
+.pump-pill {
+  background: linear-gradient(180deg, #ff8c2e 0%, #b53d0c 100%);
+  border: 1.5px solid #ffe285;
+  color: #fff8e2;
+  box-shadow: 0 0 8px rgba(255, 140, 46, 0.55), 0 1.5px 0 var(--ink);
+}
+
+.discount-pill {
+  background: linear-gradient(180deg, #1b9aaa 0%, #105570 100%);
+  border: 1.5px solid #7be5ff;
+  color: #e6fbff;
+  box-shadow: 0 0 8px rgba(62, 197, 232, 0.6), 0 1.5px 0 var(--ink);
+}
+
+.val-weak {
+  color: #8b3a62;
+  font-weight: 800;
+}
+
+.tarot-card.is-upgraded {
+  border-color: #5eead4;
+}
+
+.tarot-card.is-upgraded .card-title {
+  color: #0d6e4f;
+}
+
+.tarot-card.is-upgraded .card-cost {
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.72), 0 2px 0 var(--ink);
+}
+
+/* Iron Anchor Gym — Train / Upgrade Card (+) & Learn Street Techniques */
+.train-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.train-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(15, 10, 24, 0.68);
+  border: 1.5px solid rgba(201, 155, 59, 0.45);
+}
+
+.train-card-row.is-upgraded {
+  border-color: rgba(94, 234, 212, 0.55);
+  background: rgba(14, 34, 36, 0.55);
+}
+
+.train-card-thumb {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1.5px solid var(--bronze);
+  background: #231438;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.train-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.train-card-thumb svg {
+  width: 26px;
+  height: 20px;
+}
+
+.train-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.train-card-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff4d6;
+}
+
+.train-card-name.upgraded {
+  color: #6ee7b7;
+}
+
+.train-cost-pill {
+  font-size: 8.8px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(62, 197, 232, 0.22);
+  border: 1px solid rgba(123, 229, 255, 0.55);
+  color: #b6f3ff;
+}
+
+.train-card-sub {
+  display: block;
+  font-size: 9.4px;
+  line-height: 1.24;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
+.train-upgrade-btn {
+  flex: 0 0 auto;
+  min-width: 64px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1.5px solid var(--bronze-bright);
+  background: linear-gradient(180deg, #e88b3a 0%, #9b4b12 100%);
+  color: #fff9e6;
+  font-size: 9.8px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.train-upgrade-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.train-upgrade-btn.is-done {
+  background: linear-gradient(180deg, #1b6e57 0%, #104236 100%);
+  border-color: #6ee7b7;
+  color: #a7f3d0;
+  opacity: 1;
+}
+
+.recruit-btn {
+  background: linear-gradient(180deg, #3ec5e8 0%, #196b8f 100%);
+  border-color: #b6f3ff;
+  color: #130b1e;
+}
+
+
 
 
 

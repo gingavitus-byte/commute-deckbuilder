@@ -10,9 +10,9 @@ const CARD_H = 1350;
 const SIGNATURE_MOVES = [
   'Slap of Disrespect',
   "What's That Behind You?",
-  'The Crow Peck',
-  'Throat Jab',
-  'Low Blow',
+  'Trolley Charge',
+  'Folding Chair',
+  'Pre-Workout',
 ];
 
 function hashStr(str) {

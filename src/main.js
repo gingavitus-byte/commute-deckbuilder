@@ -8,6 +8,8 @@ import {
   buyGymUpgrade,
   crownHeir,
   generateHeirCandidates,
+  getCardRecruitCost,
+  getCardUpgradeCost,
   getGymUpgradeCost,
   getHeirPortrait,
   getHeroMaxHp,
@@ -21,11 +23,19 @@ import {
   recordHeroDeath,
   recordStreetAmbushLoss,
   recordVictory,
+  recruitCardToHeroDeck,
   restAtSanctuary,
   saveBloodline,
   selectPreFightRitual,
   toRoman,
+  upgradeHeroDeckCard,
 } from './bloodline.js';
+import {
+  CARD_DEFINITIONS,
+  getCardBaseCost,
+  getCardDisplayName,
+  RECRUITABLE_CARD_IDS,
+} from './cards.js';
 import {
   advanceEnemyWave,
   beginEnemyTurn,
@@ -174,7 +184,9 @@ const dom = {
   intentSubtag: document.getElementById('intent-subtag'),
   enemyFrame: document.getElementById('enemy-frame'),
   enemyEnragedBadge: document.getElementById('enemy-enraged-badge'),
+  enemyOffBalanceBadge: document.getElementById('enemy-offbalance-badge'),
   enemyWeakBadge: document.getElementById('enemy-weak-badge'),
+  enemyMuzzledBadge: document.getElementById('enemy-muzzled-badge'),
   enemyBlindBadge: document.getElementById('enemy-blind-badge'),
   enemyStrBadge: document.getElementById('enemy-str-badge'),
   enemyBlockBadge: document.getElementById('enemy-block-badge'),
@@ -207,6 +219,8 @@ const dom = {
   playerHpText: document.getElementById('player-hp-text'),
   playerBlockPill: document.getElementById('player-block-pill'),
   playerBlockText: document.getElementById('player-block-text'),
+  playerPumpPill: document.getElementById('player-pump-pill'),
+  playerDiscountPill: document.getElementById('player-discount-pill'),
   playerRipostePill: document.getElementById('player-riposte-pill'),
   playerRiposteCount: document.getElementById('player-riposte-count'),
   playerRitualPill: document.getElementById('player-ritual-pill'),
@@ -689,11 +703,11 @@ function renderArrivalScreen() {
                 </button>
                 <button type="button" class="shrine-btn" data-shrine="upgrade_jab">
                   <strong>🥊 Fresh Knuckle Tape (Free)</strong>
-                  <span>Upgrade One-Two Jab (+3 DMG for ${hero.name.split(' ')[0]})</span>
+                  <span>Boost Jab (+3 DMG for ${hero.name.split(' ')[0]})</span>
                 </button>
                 <button type="button" class="shrine-btn" data-shrine="upgrade_cone">
-                  <strong>🚧 Reinforced Traffic Cone (Free)</strong>
-                  <span>Upgrade Cone Block (+3 Block for ${hero.name.split(' ')[0]})</span>
+                  <strong>👟 Fresh High-Top Laces (Free)</strong>
+                  <span>Boost Bob and Weave (+3 Block for ${hero.name.split(' ')[0]})</span>
                 </button>
               </div>
             `
@@ -894,11 +908,11 @@ function renderArrivalScreen() {
         sfx.coinSteal();
       } else if (choice === 'upgrade_jab') {
         bloodline.currentHero.cardUpgrades.jabBonus = (bloodline.currentHero.cardUpgrades.jabBonus || 0) + 3;
-        enc.outcomeText = 'Wrapped fresh knuckle tape! One-Two Jab now deals +3 bonus DMG!';
+        enc.outcomeText = 'Wrapped fresh knuckle tape! Jab now deals +3 bonus DMG!';
         sfx.catchBreath();
       } else if (choice === 'upgrade_cone') {
         bloodline.currentHero.cardUpgrades.coneBonus = (bloodline.currentHero.cardUpgrades.coneBonus || 0) + 3;
-        enc.outcomeText = 'Reinforced your traffic cone! Cone Block now grants +3 bonus Block!';
+        enc.outcomeText = 'Laced up fresh high-tops! Bob and Weave now grants +3 bonus Block!';
         sfx.blockClang();
       }
       enc.resolved = true;
@@ -960,75 +974,73 @@ function renderGymScreen() {
     `;
   }).join('');
 
-  const jabBonus = hero.cardUpgrades?.jabBonus || 0;
-  const coneBonus = hero.cardUpgrades?.coneBonus || 0;
-  const gearSlots = [
-    {
-      icon: '🥊',
-      slot: 'Knuckles',
-      name: 'Taped Fists',
-      cards: `2× One-Two Jab (${8 + jabBonus} dmg${jabBonus ? ` +${jabBonus}` : ''})`,
-    },
-    {
-      icon: '🪑',
-      slot: 'Heavy Prop',
-      name: 'Steel Folding Chair',
-      cards: '1× Folding Chair (18 dmg · 2 Poise · Exhaust)',
-    },
-    {
-      icon: '🛒',
-      slot: 'Heavy Prop',
-      name: 'Shopping Trolley',
-      cards: '1× Trolley Charge (12 dmg · 2–3 Poise · Exhaust)',
-    },
-    {
-      icon: '🚧',
-      slot: 'Off-Hand Prop',
-      name: 'Roadwork Cone',
-      cards: `2× Cone Block (${9 + coneBonus} Blk${coneBonus ? ` +${coneBonus}` : ''})`,
-    },
-    {
-      icon: '👟',
-      slot: 'Footwork',
-      name: 'Street High-Tops',
-      cards: '2× Bob & Weave (6 Blk · 8 Counter & 1 Poise)',
-    },
-    {
-      icon: '🥤',
-      slot: 'Gym Stash',
-      name: 'Pre-Workout Surge',
-      cards: '1× Pre-Workout Surge (0⚡ · Draw 1 · +1⚡ · Exhaust)',
-    },
-    {
-      icon: '★',
-      slot: 'Signature Dirty Moves',
-      name: '5× Dirty Street Tricks',
-      cards: 'Throat Jab, Low Blow, Slap of Disrespect, Crow Peck, What’s That Behind You?',
-    },
-  ];
+  const heroDeck = Array.isArray(hero.deck) ? hero.deck : [];
+  const trainCardsHtml = heroDeck
+    .map((entry, idx) => {
+      const def = CARD_DEFINITIONS[entry.id];
+      if (!def) return '';
+      const isUpgraded = Boolean(entry.upgraded);
+      const displayName = getCardDisplayName(def, isUpgraded);
+      const displayCost = getCardBaseCost(def, isUpgraded);
+      const costGold = getCardUpgradeCost(def.id);
+      const canTrain = !isUpgraded && bloodline.gold >= costGold;
+      const thumbHtml = def.artImage
+        ? `<img src="${def.artImage}" alt="${displayName}" draggable="false" />`
+        : def.icon;
+      const subCopy = isUpgraded
+        ? `Upgraded! (${def.upgradeSummary || 'Enhanced'})`
+        : `Train → ${def.upgradedName || `${def.name}+`} (${def.upgradeSummary || 'Upgrade'})`;
 
-  if (Array.isArray(hero.rareCards) && hero.rareCards.includes('redacted_dossier_card')) {
-    gearSlots.push({
-      icon: '📁',
-      slot: 'Rare Syndicate Intel',
-      name: 'Redacted Dossier',
-      cards: '1× Redacted Dossier (0⚡ · Strip ALL Block · Weak + Blind · 2 Poise · Draw 1)',
-    });
-  }
-
-  const gearHtml = gearSlots
-    .map(
-      (g) => `
-      <div class="gear-loadout-row">
-        <span class="gear-loadout-icon" aria-hidden="true">${g.icon}</span>
-        <div class="gear-loadout-info">
-          <span class="gear-loadout-name">${g.name} <small>${g.slot}</small></span>
-          <span class="gear-loadout-cards">${g.cards}</span>
+      return `
+        <div class="train-card-row${isUpgraded ? ' is-upgraded' : ''}">
+          <span class="train-card-thumb" aria-hidden="true">${thumbHtml}</span>
+          <div class="train-card-info">
+            <span class="train-card-name${isUpgraded ? ' upgraded' : ''}">
+              ${displayName}
+              <span class="train-cost-pill">${displayCost}⚡</span>
+            </span>
+            <span class="train-card-sub">${subCopy}</span>
+          </div>
+          <button
+            type="button"
+            class="train-upgrade-btn${isUpgraded ? ' is-done' : ''}"
+            data-train-card-idx="${idx}"
+            ${isUpgraded || !canTrain ? 'disabled' : ''}
+          >${isUpgraded ? '✓ MAX +' : `UPG ${costGold}G`}</button>
         </div>
-      </div>
-    `
-    )
+      `;
+    })
     .join('');
+
+  const deckFull = heroDeck.length >= 16;
+  const recruitCardsHtml = RECRUITABLE_CARD_IDS.map((cardId) => {
+    const def = CARD_DEFINITIONS[cardId];
+    if (!def) return '';
+    const ownedCount = heroDeck.filter((e) => e.id === cardId).length;
+    const costGold = getCardRecruitCost(cardId);
+    const canBuy = !deckFull && bloodline.gold >= costGold;
+    const thumbHtml = def.artImage
+      ? `<img src="${def.artImage}" alt="${def.name}" draggable="false" />`
+      : def.icon;
+    return `
+      <div class="train-card-row">
+        <span class="train-card-thumb" aria-hidden="true">${thumbHtml}</span>
+        <div class="train-card-info">
+          <span class="train-card-name">
+            ${def.name}
+            <span class="train-cost-pill">${def.cost}⚡</span>
+          </span>
+          <span class="train-card-sub">${def.rarity.toUpperCase()} · Owned: ${ownedCount} · +${def.upgradeSummary || ''}</span>
+        </div>
+        <button
+          type="button"
+          class="train-upgrade-btn recruit-btn"
+          data-recruit-card="${cardId}"
+          ${canBuy ? '' : 'disabled'}
+        >${deckFull ? 'FULL' : `ADD ${costGold}G`}</button>
+      </div>
+    `;
+  }).join('');
 
   const gymHtml = GYM_UPGRADES.map((u) => {
     const lvl = bloodline.gymUpgrades[u.id] || 0;
@@ -1085,6 +1097,12 @@ function renderGymScreen() {
       </button>
 
       <div class="sanctuary-subhead">
+        <span class="sanctuary-subhead-title">🥊 Train / Upgrade Card (+)</span>
+        <span class="sanctuary-subhead-note">${heroDeck.length} Cards · 💰 ${bloodline.gold}G</span>
+      </div>
+      <div id="gym-train-card-list" class="train-card-list">${trainCardsHtml}</div>
+
+      <div class="sanctuary-subhead">
         <span class="sanctuary-subhead-title">🔥 Pre-Fight Rituals</span>
         <span class="sanctuary-subhead-note">${activeRitualObj ? `${activeRitualObj.icon} ${activeRitualObj.shortName} Primed` : 'Pick 1 · Next Fight'}</span>
       </div>
@@ -1097,10 +1115,10 @@ function renderGymScreen() {
       <div class="gym-list">${gymHtml}</div>
 
       <div class="sanctuary-subhead">
-        <span class="sanctuary-subhead-title">🥊 Street Gear Loadout</span>
-        <span class="sanctuary-subhead-note">${14 + (hero.rareCards?.length || 0)}-Card Brawler Deck</span>
+        <span class="sanctuary-subhead-title">📚 Learn Street Techniques</span>
+        <span class="sanctuary-subhead-note">${heroDeck.length}/16 Lean Deck Cap</span>
       </div>
-      <div class="gear-loadout-list">${gearHtml}</div>
+      <div id="gym-recruit-card-list" class="train-card-list">${recruitCardsHtml}</div>
     </div>
   `;
 
@@ -1113,6 +1131,38 @@ function renderGymScreen() {
       : `Rested at Iron Anchor Gym! Full ${res.healedTo} HP.`;
     renderTopBloodline();
     renderGymScreen();
+  });
+
+  dom.gymContent.querySelectorAll('[data-train-card-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = upgradeHeroDeckCard(bloodline, Number(btn.dataset.trainCardIdx));
+      if (res.ok) {
+        haptics.heavyProp();
+        sfx.coinSteal();
+        gpsToast = `Trained ${res.upgradedName}! (-${res.cost}G)`;
+        renderTopBloodline();
+        renderGymScreen();
+      } else if (res.reason) {
+        gpsToast = res.reason;
+        renderGymScreen();
+      }
+    });
+  });
+
+  dom.gymContent.querySelectorAll('[data-recruit-card]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const res = recruitCardToHeroDeck(bloodline, btn.dataset.recruitCard);
+      if (res.ok) {
+        haptics.tap();
+        sfx.coinSteal();
+        gpsToast = `Added ${res.cardName} to your deck! (-${res.cost}G)`;
+        renderTopBloodline();
+        renderGymScreen();
+      } else if (res.reason) {
+        gpsToast = res.reason;
+        renderGymScreen();
+      }
+    });
   });
 
   dom.gymContent.querySelectorAll('[data-ritual-pick]').forEach((btn) => {
@@ -1504,7 +1554,19 @@ function renderEnemy() {
   dom.enemyBrokenRibbon.classList.toggle('hidden', !enemy.broken);
 
   dom.enemyEnragedBadge.classList.toggle('hidden', !enemy.enraged);
-  dom.enemyWeakBadge.classList.toggle('hidden', !enemy.weak);
+
+  const obCount = enemy.offBalance || 0;
+  dom.enemyOffBalanceBadge.classList.toggle('hidden', obCount <= 0);
+  dom.enemyOffBalanceBadge.textContent = `OFF-BAL ${obCount}`;
+
+  const weakCount = enemy.weak || 0;
+  dom.enemyWeakBadge.classList.toggle('hidden', weakCount <= 0);
+  dom.enemyWeakBadge.textContent = `WEAK ${weakCount}`;
+
+  const muzzleCount = enemy.muzzled || 0;
+  dom.enemyMuzzledBadge.classList.toggle('hidden', muzzleCount <= 0);
+  dom.enemyMuzzledBadge.textContent = `MUZZLED ${muzzleCount}`;
+
   dom.enemyBlindBadge.classList.toggle('hidden', !enemy.blind);
 
   dom.enemyStrBadge.classList.toggle('hidden', enemy.strength <= 0);
@@ -1567,6 +1629,14 @@ function renderPlayer() {
   dom.playerBlockText.textContent = `${player.block} Blk`;
   dom.playerBlockPill.classList.toggle('has-block', player.block > 0);
 
+  const pump = player.pump || 0;
+  dom.playerPumpPill.classList.toggle('hidden', pump <= 0);
+  dom.playerPumpPill.textContent = `💪 +${pump} PUMP`;
+
+  const discount = player.nextAttackDiscount || 0;
+  dom.playerDiscountPill.classList.toggle('hidden', discount <= 0);
+  dom.playerDiscountPill.textContent = `-${discount}⚡ ATK`;
+
   dom.playerRipostePill.classList.toggle('hidden', player.riposteStacks <= 0);
   dom.playerRiposteCount.textContent = String(player.riposteStacks);
 
@@ -1621,7 +1691,6 @@ function renderPlayer() {
     ritualTooltipOpen = false;
   }
 
-  // Hero first name renders cleanly without clipping in the dedicated Hero Stage vitals strip
   dom.playerHeroTag.classList.remove('hidden');
 
   const isPlayerTurn = state.phase === 'player';
@@ -1633,8 +1702,8 @@ function renderConduit() {
   const selected = state.hand.find((c) => c.uid === state.selectedUid);
   if (selected && state.phase === 'player') {
     const playable = canPlayCard(state, selected);
-    const displayName = formatCardTitle(state, selected.def.name);
-    const effCost = getEffectiveCardCost(state, selected.def);
+    const displayName = formatCardTitle(state, selected);
+    const effCost = getEffectiveCardCost(state, selected);
 
     dom.combatLog.classList.add('hidden');
     dom.playPrompt.classList.remove('hidden');
@@ -1642,7 +1711,7 @@ function renderConduit() {
     if (selected.def.unplayable) {
       dom.selectedCardTitle.textContent = displayName;
       dom.selectedCardMeta.textContent = selected.def.id === 'scar'
-        ? 'Unplayable Scar — rest at Home Sanctuary to clear!'
+        ? 'Unplayable Scar — rest at Iron Anchor Gym to clear!'
         : selected.def.id === 'the_jitters'
           ? 'Unplayable Pre-Workout Crash jitters!'
           : 'Unplayable Kleptomaniac baggage!';
@@ -1684,6 +1753,7 @@ function renderHand() {
 
   hand.forEach((cardInstance, index) => {
     const def = cardInstance.def;
+    const upgraded = Boolean(cardInstance.upgraded);
     const rel = index - mid;
     const tx = Math.round(rel * spacing);
     const baseTy = Math.round(rel * rel * 3.2);
@@ -1692,9 +1762,10 @@ function renderHand() {
     const rot = Number((isCrooked ? baseRot + crookedRots[index % crookedRots.length] : baseRot).toFixed(2));
     const isSelected = state.selectedUid === cardInstance.uid;
     const playable = canPlayCard(state, cardInstance);
-    const effCost = getEffectiveCardCost(state, def);
-    const discounted = !def.unplayable && effCost < def.cost;
-    const titleText = formatCardTitle(state, def.name);
+    const baseCost = getCardBaseCost(def, upgraded);
+    const effCost = getEffectiveCardCost(state, cardInstance);
+    const discounted = !def.unplayable && effCost < baseCost;
+    const titleText = formatCardTitle(state, cardInstance);
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1704,6 +1775,7 @@ function renderHand() {
     btn.dataset.cardId = def.id;
     btn.dataset.type = def.type;
     if (def.signature) btn.dataset.signature = 'true';
+    if (upgraded) btn.classList.add('is-upgraded');
     if (isSelected) btn.classList.add('selected');
     if (!playable) btn.classList.add('unplayable');
     if (animateNextDeal) {
@@ -1746,7 +1818,7 @@ function renderHand() {
       </div>
       ${cardArtHtml}
       <div class="card-body">
-        <p class="card-rules">${def.describe(ctx)}</p>
+        <p class="card-rules">${def.describe(ctx, upgraded)}</p>
       </div>
       <div class="card-foot">${footerContent}</div>
     `;
@@ -2162,8 +2234,31 @@ function handleCardEvents(events) {
           );
         }, 140);
         break;
-      case 'enemy_debuff':
-        spawnFloat(dom.enemyFloats, evt.debuff === 'blind' ? 'BLIND!' : 'WEAK!', 'status', -34);
+      case 'enemy_debuff': {
+        const labels = {
+          off_balance: `+${evt.amount || 1} OFF-BAL!`,
+          weak: `+${evt.amount || 1} WEAK!`,
+          muzzled: `+${evt.amount || 1} MUZZLED!`,
+          blind: 'BLIND!',
+        };
+        spawnFloat(dom.enemyFloats, labels[evt.debuff] || 'DEBUFF!', 'status', -34);
+        break;
+      }
+      case 'player_pump':
+        sfx.mixtapeHype();
+        spawnFloat(dom.playerFloats, `💪 +${evt.amount} PUMP!`, 'gold', 0);
+        break;
+      case 'attack_discount_ready':
+        spawnFloat(dom.playerFloats, '-1⚡ NEXT ATK!', 'block', 24);
+        break;
+      case 'next_turn_energy':
+        spawnFloat(dom.playerFloats, `+${evt.amount}⚡ NEXT TURN`, 'gold', 18);
+        break;
+      case 'enemy_forced_attack':
+        spawnFloat(dom.enemyFloats, 'FORCED ATK!', 'dmg-boost', 24);
+        break;
+      case 'card_shuffled_discard':
+        spawnFloat(dom.playerFloats, '+SPLINTERED CHAIR', 'status', 0);
         break;
       case 'comic_callout':
         showComicCallout(evt.text);
@@ -2248,8 +2343,17 @@ function onEndTurn() {
   if (!state || state.phase !== 'player') return;
   sfx.turnEnd();
 
-  beginEnemyTurn(state);
+  const endEvents = beginEnemyTurn(state);
+  endEvents.forEach((evt) => {
+    if (evt.type === 'pre_workout_burn') {
+      sfx.kneeCrack();
+      spawnFloat(dom.playerFloats, `-${evt.amount} PRE-WORKOUT`, 'player-dmg', 0);
+    } else if (evt.type === 'defeat') {
+      schedule(() => sfx.defeat(), 220);
+    }
+  });
   renderCombatAll();
+  if (state.phase === 'defeat') return;
 
   schedule(() => {
     const events = resolveEnemyAction(state);
@@ -2400,8 +2504,9 @@ function openPileModal(title, note, cards, sortAlpha = false) {
       li.classList.add('pile-item-status');
     }
     if (card.def.signature) li.classList.add('pile-item-signature');
-    const titleStr = state ? formatCardTitle(state, card.def.name) : card.def.name;
-    const costStr = card.def.unplayable ? '✖' : String(card.def.cost);
+    const titleStr = state ? formatCardTitle(state, card) : getCardDisplayName(card.def, card.upgraded);
+    const costVal = getCardBaseCost(card.def, card.upgraded);
+    const costStr = card.def.unplayable ? '✖' : String(costVal);
     li.innerHTML = `
       <div class="pile-item-left">
         <span class="pile-item-cost">${costStr}</span>

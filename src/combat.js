@@ -1,4 +1,6 @@
-// Phase 3 Combat Engine — Street Ambush Misfits, Tiered Suburb Overlords, 10 Heir Traits & Scars
+// Flex of the Bloodline — 3-Energy Setup-and-Payoff Combat Engine
+// Supports Off-Balance, Weak (-25%), Muzzled, Pump, Exhaust, Poise Break, Multi-Wave Queue,
+// 10 Chaotic Heir Traits, Pre-Fight Rituals & Live Dynamic Damage Previews
 
 import {
   DRAMA_QUEEN_LINES,
@@ -6,7 +8,14 @@ import {
   hasTrait,
   MAIN_CHARACTER_LINES,
 } from './bloodline.js';
-import { createCardInstance, createStarterDeck, shuffle } from './cards.js';
+import {
+  computeAttackDamage,
+  createCardInstance,
+  createDeckFromHero,
+  getCardBaseCost,
+  getCardDisplayName,
+  shuffle,
+} from './cards.js';
 import { buildOverlordConfig } from './enemies.js';
 
 export const HAND_DRAW_COUNT = 4;
@@ -30,23 +39,38 @@ export function getTurn1PoiseBonus(state) {
   return state.soreLoserActive && state.turn === 1 ? 1 : 0;
 }
 
-export function getEffectiveCardCost(state, def) {
-  if (def.unplayable) return null;
+export function getEffectiveCardCost(state, cardOrDef, upgradedArg = false) {
+  const isInstance = Boolean(cardOrDef && cardOrDef.def);
+  const def = isInstance ? cardOrDef.def : cardOrDef;
+  const upgraded = isInstance ? Boolean(cardOrDef.upgraded) : Boolean(upgradedArg);
+  if (!def || def.unplayable) return null;
+
+  let cost = getCardBaseCost(def, upgraded);
   if (
     hasTrait(state.hero, 'two_left_feet') &&
     state.turn === 1 &&
-    (def.id === 'cone_block' || def.id === 'bob_and_weave')
+    def.id === 'bob_and_weave'
   ) {
-    return 0;
+    cost = 0;
   }
-  return def.cost;
+  if (def.type === 'attack' && (state.player?.nextAttackDiscount || 0) > 0) {
+    cost = Math.max(0, cost - state.player.nextAttackDiscount);
+  }
+  return cost;
 }
 
-export function formatCardTitle(state, rawName) {
+export function formatCardTitle(state, rawNameOrCard, upgradedArg = false) {
+  const isInstance = Boolean(rawNameOrCard && typeof rawNameOrCard === 'object' && rawNameOrCard.def);
+  const baseName = isInstance
+    ? getCardDisplayName(rawNameOrCard.def, rawNameOrCard.upgraded)
+    : (typeof rawNameOrCard === 'string'
+      ? (upgradedArg && !rawNameOrCard.endsWith('+') ? `${rawNameOrCard}+` : rawNameOrCard)
+      : 'Card');
+
   if (hasTrait(state.hero, 'no_indoor_voice')) {
-    return `${rawName.toUpperCase()}!!`;
+    return `${baseName.toUpperCase()}!!`;
   }
-  return rawName;
+  return baseName;
 }
 
 function buildActiveEnemyState(cfg, hero) {
@@ -83,12 +107,26 @@ function buildActiveEnemyState(cfg, hero) {
     broken: false,
     brokenDuringEnemyTurn: false,
     enraged: false,
-    weak: false,
+    offBalance: 0, // Vulnerable (+50% dmg taken from Attacks)
+    weak: 0, // Deals 25% less Attack dmg
+    muzzled: 0, // Halves/suppresses next non-attack buff/setup intent
     blind: false,
+    forcedAttack: false, // Set by Slap of Disrespect
     intentCancelled: false,
-    cancelledReason: null, // 'distracted' | 'throat_jab'
+    cancelledReason: null, // 'distracted'
     intentIndex: 0,
   };
+}
+
+export function isEnemyDebuffed(enemy) {
+  if (!enemy) return false;
+  return Boolean(
+    (enemy.offBalance || 0) > 0 ||
+    (enemy.weak || 0) > 0 ||
+    (enemy.muzzled || 0) > 0 ||
+    enemy.blind ||
+    enemy.broken
+  );
 }
 
 export function advanceEnemyWave(state) {
@@ -152,7 +190,7 @@ export function createCombatState(bloodline, enemyOrQueue = null) {
     hero.rareCards.forEach((id) => extraCards.push(id));
   }
 
-  const deck = shuffle(createStarterDeck(extraCards));
+  const deck = shuffle(createDeckFromHero(hero, extraCards));
 
   const baseMaxHp = getHeroMaxHp(hero, bloodline);
   const tempMaxHpBonus = activeRitual === 'cheat_day' ? 15 : 0;
@@ -188,7 +226,7 @@ export function createCombatState(bloodline, enemyOrQueue = null) {
     hero,
     encounterQueue,
     waveIndex: 1, // 1-based active wave counter
-    enemyConfig: finalCfg, // Final enemy holds overall encounter loot/stakes metadata
+    enemyConfig: finalCfg,
     arena: firstCfg.arena || finalCfg.arena || './assets/arenas/midnight-mall-carpark.jpg',
     isOverlordFight: Boolean(finalCfg.isOverlord),
     isRareFixerFight: Boolean(finalCfg.isRareFixer),
@@ -212,6 +250,13 @@ export function createCombatState(bloodline, enemyOrQueue = null) {
       energy: PLAYER_MAX_ENERGY + turn1BonusEnergy,
       maxEnergy: PLAYER_MAX_ENERGY,
       nextTurnBonusEnergy: 0,
+      pump: 0, // Strength (+flat dmg per Attack hit for rest of combat)
+      weak: 0, // -25% Attack dmg dealt
+      offBalance: 0, // +50% Attack dmg taken
+      nextAttackDiscount: 0, // Set by Bob and Weave (-1 Energy on next Attack this turn)
+      cardsPlayedThisTurn: 0, // Powers Trolley Charge (+4 per card played)
+      skillsPlayedThisTurn: 0, // Powers Haymaker (no-Skill bonus)
+      endTurnSelfDamage: 0, // Set by Pre-Workout (2 self-damage at end of turn)
       riposteStacks: 0,
       trippedFirstHit: false,
     },
@@ -255,10 +300,9 @@ export function getCurrentIntent(state) {
   }
 
   if (state.enemy.intentCancelled) {
-    const isThroat = state.enemy.cancelledReason === 'throat_jab';
     return {
       id: 'cancelled',
-      name: isThroat ? 'Gasping For Air!' : 'Looking Behind!',
+      name: 'Looking Behind!',
       type: 'cancelled',
       damage: 0,
       totalDamage: 0,
@@ -266,42 +310,73 @@ export function getCurrentIntent(state) {
       strengthGain: 0,
       addsDazzled: false,
       warning: false,
-      tag: isThroat ? 'BUFF CANCELLED' : 'CONFUSED',
+      tag: 'ATK NEGATED',
       subtag: 'SKIP TURN',
-      detail: isThroat
-        ? 'Throat Jab ruined their buff!'
-        : 'Turned around looking for nothing!',
+      detail: 'Turned around looking for nothing!',
     };
   }
 
   const intents = state.enemy.intents;
-  const base = intents[state.enemy.intentIndex % intents.length];
+  let base = intents[state.enemy.intentIndex % intents.length];
+
+  // Slap of Disrespect forces enemy intent to Attack (Enraged) if currently non-attacking!
+  let forcedEnragedAttack = false;
+  if (state.enemy.forcedAttack && base.type !== 'attack') {
+    const firstAtk = intents.find((it) => it.type === 'attack');
+    base = firstAtk
+      ? { ...firstAtk, name: `Enraged ${firstAtk.name}`, warning: false }
+      : {
+          id: 'enraged_swing',
+          name: 'Enraged Wild Swing',
+          type: 'attack',
+          damage: 12,
+          block: 0,
+          strengthGain: 0,
+          addsDazzled: false,
+          warning: false,
+        };
+    forcedEnragedAttack = true;
+  }
+
   let totalDamage = 0;
+  let effectiveBlock = base.block || 0;
+  let effectiveStrengthGain = base.strengthGain || 0;
+  let muzzledApplied = false;
 
   if (base.type === 'attack') {
     const raw = base.damage + state.enemy.strength;
     let mult = 1;
-    if (state.enemy.weak) mult *= 0.5;
+    if ((state.enemy.weak || 0) > 0) mult *= 0.75; // Weak: -25% Attack damage
     if (state.enemy.blind) mult *= 0.5;
+    if ((state.player.offBalance || 0) > 0) mult *= 1.5;
     totalDamage = Math.floor(raw * mult);
+  } else if (base.type === 'defend' && (state.enemy.muzzled || 0) > 0) {
+    // Muzzled: halves Block and suppresses Strength/setup buff!
+    effectiveBlock = Math.floor(effectiveBlock * 0.5);
+    effectiveStrengthGain = 0;
+    muzzledApplied = true;
   }
 
   let tag = '';
   let subtag = null;
 
   if (base.type === 'defend') {
-    tag = `+${base.block} BLK`;
-    if (base.strengthGain > 0) {
-      subtag = `+${base.strengthGain} STR`;
+    tag = `+${effectiveBlock} BLK`;
+    if (muzzledApplied) {
+      subtag = 'MUZZLED ½';
+    } else if (effectiveStrengthGain > 0) {
+      subtag = `+${effectiveStrengthGain} STR`;
     }
   } else {
     tag = `${totalDamage} DMG`;
-    if (state.enemy.weak && state.enemy.blind) {
+    if (forcedEnragedAttack) {
+      subtag = 'ENRAGED ATK';
+    } else if ((state.enemy.weak || 0) > 0 && state.enemy.blind) {
       subtag = 'WEAK+BLIND';
     } else if (state.enemy.blind) {
       subtag = 'BLIND -50%';
-    } else if (state.enemy.weak) {
-      subtag = 'WEAK -50%';
+    } else if ((state.enemy.weak || 0) > 0) {
+      subtag = 'WEAK -25%';
     } else if (base.warning) {
       subtag = '⚠ DANGER';
     } else if (base.addsDazzled) {
@@ -315,6 +390,10 @@ export function getCurrentIntent(state) {
 
   return {
     ...base,
+    block: effectiveBlock,
+    strengthGain: effectiveStrengthGain,
+    muzzledApplied,
+    forcedEnragedAttack,
     totalDamage,
     tag,
     subtag,
@@ -324,10 +403,19 @@ export function getCurrentIntent(state) {
 export function getCardContext(state) {
   const intent = getCurrentIntent(state);
   return {
+    pump: state.player.pump || 0,
+    attackBonus: getHeroAttackBonus(state),
+    playerWeak: state.player.weak || 0,
+    enemyOffBalance: state.enemy.offBalance || 0,
+    enemyWeak: state.enemy.weak || 0,
+    enemyMuzzled: state.enemy.muzzled || 0,
+    enemyDebuffed: isEnemyDebuffed(state.enemy),
     enemyBroken: state.enemy.broken,
     enemyAttacking: intent.type === 'attack',
     enemyBuffing: intent.type === 'defend',
-    attackBonus: getHeroAttackBonus(state),
+    cardsPlayedThisTurn: state.player.cardsPlayedThisTurn || 0,
+    skillsPlayedThisTurn: state.player.skillsPlayedThisTurn || 0,
+    nextAttackDiscount: state.player.nextAttackDiscount || 0,
     turn1PoiseBonus: getTurn1PoiseBonus(state),
     chalkPoiseReady: Boolean(state.chalkPoiseReady),
     jabBonus: state.jabBonus || 0,
@@ -355,12 +443,12 @@ export function drawCards(state, count) {
 export function canPlayCard(state, cardInstance) {
   if (state.phase !== 'player') return false;
   if (!cardInstance || cardInstance.def.unplayable) return false;
-  const effectiveCost = getEffectiveCardCost(state, cardInstance.def);
+  const effectiveCost = getEffectiveCardCost(state, cardInstance);
   return state.player.energy >= effectiveCost;
 }
 
-function shuffleIntoDiscard(state, cardId) {
-  const card = createCardInstance(cardId);
+function shuffleIntoDiscard(state, cardId, upgraded = false) {
+  const card = createCardInstance(cardId, upgraded);
   const idx = Math.floor(Math.random() * (state.discardPile.length + 1));
   state.discardPile.splice(idx, 0, card);
   return card;
@@ -394,9 +482,15 @@ function checkPhase2Enrage(state) {
 }
 
 function applyDamageToEnemy(state, baseDamage, includeAttackBonus = true) {
-  const withTraitBonus = includeAttackBonus ? baseDamage + getHeroAttackBonus(state) : baseDamage;
-  const boosted = state.enemy.broken;
-  const finalDamage = boosted ? Math.round(withTraitBonus * 1.5) : withTraitBonus;
+  const ctx = getCardContext(state);
+  const finalDamage = includeAttackBonus
+    ? computeAttackDamage(baseDamage, ctx)
+    : computeAttackDamage(baseDamage, {
+        enemyOffBalance: state.enemy.offBalance || 0,
+        enemyBroken: state.enemy.broken,
+      });
+
+  const boosted = finalDamage > baseDamage;
   let remaining = finalDamage;
   let blocked = 0;
 
@@ -447,18 +541,28 @@ export function playCard(state, uid) {
 
   const card = state.hand[idx];
   const def = card.def;
+  const upgraded = Boolean(card.upgraded);
   if (def.unplayable) return null;
 
-  const effectiveCost = getEffectiveCardCost(state, def);
+  const effectiveCost = getEffectiveCardCost(state, card);
   if (state.player.energy < effectiveCost) return null;
 
   const events = [];
+  // Snapshot context BEFORE incrementing cardsPlayedThisTurn so Trolley Charge & Haymaker match preview!
   const ctx = getCardContext(state);
+  const wasEnemyDebuffed = ctx.enemyDebuffed;
 
   state.player.energy -= effectiveCost;
   state.hand.splice(idx, 1);
   state.selectedUid = null;
   state.stats.cardsPlayed += 1;
+  state.player.cardsPlayedThisTurn += 1;
+
+  if (def.type === 'skill') {
+    state.player.skillsPlayedThisTurn += 1;
+  } else if (def.type === 'attack' && state.player.nextAttackDiscount > 0) {
+    state.player.nextAttackDiscount = 0;
+  }
 
   if (def.exhaust) {
     state.exhaustPile.push(card);
@@ -479,17 +583,28 @@ export function playCard(state, uid) {
     return events;
   }
 
+  // Block stripping (Slap of Disrespect partial strip / Redacted Dossier full strip)
   let strippedBlock = 0;
   if (def.stripsAllBlock && state.enemy.block > 0) {
     strippedBlock = state.enemy.block;
     state.enemy.block = 0;
     events.push({ type: 'enemy_block_stripped', amount: strippedBlock });
+  } else if (def.stripBlockAmount) {
+    const stripCap = upgraded ? (def.upgradedStripBlockAmount || def.stripBlockAmount) : def.stripBlockAmount;
+    if (state.enemy.block > 0) {
+      strippedBlock = Math.min(state.enemy.block, stripCap);
+      state.enemy.block -= strippedBlock;
+      events.push({ type: 'enemy_block_stripped', amount: strippedBlock });
+    }
   }
 
-  if (def.block > 0) {
-    const blockAmount = def.block + (def.id === 'cone_block' ? state.coneBonus : 0);
-    state.player.block += blockAmount;
-    events.push({ type: 'player_block', amount: blockAmount });
+  // Player Block gain (Bob and Weave)
+  const blockVal = typeof def.getBlock === 'function'
+    ? def.getBlock(ctx, upgraded)
+    : (def.block || 0);
+  if (blockVal > 0) {
+    state.player.block += blockVal;
+    events.push({ type: 'player_block', amount: blockVal });
 
     if (hasTrait(state.hero, 'bad_knees')) {
       state.player.hp = Math.max(0, state.player.hp - 1);
@@ -503,57 +618,97 @@ export function playCard(state, uid) {
     }
   }
 
-  if (def.id === 'bob_and_weave') {
-    state.player.riposteStacks += 1;
-    events.push({ type: 'counter_ready', stacks: state.player.riposteStacks });
+  // Bob and Weave: Next Attack played this turn costs 1 less Energy (min 0)
+  if (def.nextAttackDiscount) {
+    state.player.nextAttackDiscount += def.nextAttackDiscount;
+    events.push({ type: 'attack_discount_ready', amount: state.player.nextAttackDiscount });
   }
 
-  let cancelledBuff = false;
-  if (def.cancelsIntent && !state.enemy.broken) {
+  // Pre-Workout: +Pump (Strength) for rest of combat + end-of-turn self-damage
+  const pumpGain = def.gainPump
+    ? (upgraded ? (def.upgradedGainPump || def.gainPump) : def.gainPump)
+    : 0;
+  if (pumpGain > 0) {
+    state.player.pump += pumpGain;
+    events.push({ type: 'player_pump', amount: pumpGain, total: state.player.pump });
+  }
+  if (def.endTurnSelfDamage) {
+    state.player.endTurnSelfDamage += def.endTurnSelfDamage;
+  }
+
+  // What's That Behind You?: Cancel enemy Attack intent this turn & +1 Energy next turn
+  let negatedAttack = false;
+  if (def.cancelsAttackIntent && !state.enemy.broken && ctx.enemyAttacking) {
+    negatedAttack = true;
     state.enemy.intentCancelled = true;
     state.enemy.cancelledReason = 'distracted';
     events.push({ type: 'intent_cancelled', reason: 'distracted' });
     events.push({ type: 'comic_callout', text: 'HUH?!' });
   }
-
-  if (def.cancelBuffPoise && ctx.enemyBuffing && !state.enemy.broken) {
-    cancelledBuff = true;
-    state.enemy.intentCancelled = true;
-    state.enemy.cancelledReason = 'throat_jab';
-    events.push({ type: 'intent_cancelled', reason: 'throat_jab' });
+  if (def.nextTurnEnergy) {
+    state.player.nextTurnBonusEnergy += def.nextTurnEnergy;
+    events.push({ type: 'next_turn_energy', amount: def.nextTurnEnergy });
   }
 
-  let triggeredEnrage = false;
+  // Slap of Disrespect: Force enemy intent to Attack (Enraged)
+  let forcedAtk = false;
+  if (def.forcesAttack && !state.enemy.broken && !state.enemy.intentCancelled) {
+    if (!ctx.enemyAttacking) {
+      state.enemy.forcedAttack = true;
+      forcedAtk = true;
+      events.push({ type: 'enemy_forced_attack' });
+    }
+  }
+
+  // Main Character Syndrome one-liner
   if (def.type === 'attack' && hasTrait(state.hero, 'main_character')) {
     events.push({ type: 'hero_callout', text: pickRandom(MAIN_CHARACTER_LINES) });
   }
 
-  if (def.damage > 0) {
-    const baseDmg = def.damage + (def.id === 'one_two_jab' ? state.jabBonus : 0);
-    const dmgResult = applyDamageToEnemy(state, baseDmg, true);
-    triggeredEnrage = dmgResult.triggeredEnrage;
+  // Attack damage (supports single-hit and multi-hit like Crow Peck+!)
+  let triggeredEnrage = false;
+  let totalFinalDamage = 0;
+  const baseDmg = typeof def.getBaseDamage === 'function'
+    ? def.getBaseDamage(ctx, upgraded)
+    : (def.damage || 0);
+  const hits = typeof def.getHits === 'function'
+    ? def.getHits(upgraded)
+    : (def.hits || 1);
+
+  if (def.type === 'attack' && baseDmg > 0) {
     const sfxMap = {
       folding_chair: 'chair',
+      splintered_chair: 'chair',
       trolley_charge: 'trolley',
       slap_of_disrespect: 'slap',
-      low_blow: 'low_blow',
-      throat_jab: 'dirty_jab',
+      groin_kick: 'low_blow',
+      punch_to_throat: 'dirty_jab',
       crow_peck: 'dirty_jab',
+      sweep_the_leg: 'punch',
       pocket_sand_scroll: 'dirty_jab',
     };
-    events.push({
-      type: 'enemy_damaged',
-      cardId: def.id,
-      sfxKind: sfxMap[def.id] || 'punch',
-      ...dmgResult,
-    });
-    if (triggeredEnrage) {
-      events.push({ type: 'enemy_enraged' });
+
+    for (let h = 0; h < hits; h += 1) {
+      if (state.enemy.hp <= 0) break;
+      const dmgResult = applyDamageToEnemy(state, baseDmg, true);
+      totalFinalDamage += dmgResult.finalDamage;
+      if (dmgResult.triggeredEnrage) {
+        triggeredEnrage = true;
+        events.push({ type: 'enemy_enraged' });
+      }
+      events.push({
+        type: 'enemy_damaged',
+        cardId: def.id,
+        hitIndex: h,
+        sfxKind: sfxMap[def.id] || 'punch',
+        ...dmgResult,
+      });
     }
   }
 
+  // Trait #2: Dodgy Kebab (playing any 2-cost base/effective card triggers +4 toxic dmg)
   let kebabTriggered = false;
-  if (hasTrait(state.hero, 'dodgy_kebab') && def.cost === 2 && state.enemy.hp > 0) {
+  if (hasTrait(state.hero, 'dodgy_kebab') && effectiveCost === 2 && state.enemy.hp > 0) {
     kebabTriggered = true;
     const kebabDmg = applyDamageToEnemy(state, 4, false);
     events.push({ type: 'kebab_blast', ...kebabDmg });
@@ -563,45 +718,70 @@ export function playCard(state, uid) {
     }
   }
 
-  if (def.appliesWeak && state.enemy.hp > 0) {
-    state.enemy.weak = true;
-    events.push({ type: 'enemy_debuff', debuff: 'weak' });
-  }
-  if (def.appliesBlind && state.enemy.hp > 0) {
-    state.enemy.blind = true;
-    events.push({ type: 'enemy_debuff', debuff: 'blind' });
+  // Folding Chair: Shuffle 1-cost Splintered Chair into discard pile
+  if (def.shufflesCardId) {
+    shuffleIntoDiscard(state, def.shufflesCardId, false);
+    events.push({ type: 'card_shuffled_discard', cardId: def.shufflesCardId });
   }
 
+  // Apply Debuffs (Off-Balance, Weak, Muzzled, Blind)
+  if (state.enemy.hp > 0) {
+    const obStacks = def.appliesOffBalance
+      ? (upgraded ? (def.upgradedAppliesOffBalance || def.appliesOffBalance) : def.appliesOffBalance)
+      : 0;
+    if (obStacks > 0) {
+      state.enemy.offBalance = (state.enemy.offBalance || 0) + obStacks;
+      events.push({ type: 'enemy_debuff', debuff: 'off_balance', amount: obStacks });
+    }
+
+    const weakStacks = def.appliesWeak
+      ? (upgraded ? (def.upgradedAppliesWeak || def.appliesWeak) : def.appliesWeak)
+      : 0;
+    if (weakStacks > 0) {
+      state.enemy.weak = (state.enemy.weak || 0) + weakStacks;
+      events.push({ type: 'enemy_debuff', debuff: 'weak', amount: weakStacks });
+    }
+
+    const muzzleStacks = def.appliesMuzzled
+      ? (upgraded ? (def.upgradedAppliesMuzzled || def.appliesMuzzled) : def.appliesMuzzled)
+      : 0;
+    if (muzzleStacks > 0) {
+      state.enemy.muzzled = (state.enemy.muzzled || 0) + muzzleStacks;
+      events.push({ type: 'enemy_debuff', debuff: 'muzzled', amount: muzzleStacks });
+    }
+
+    if (def.appliesBlind) {
+      state.enemy.blind = true;
+      events.push({ type: 'enemy_debuff', debuff: 'blind', amount: 1 });
+    }
+  }
+
+  // Comic callouts on Signature / Dirty moves
   if (state.enemy.hp > 0 && !triggeredEnrage) {
     if (def.id === 'slap_of_disrespect') {
-      events.push({ type: 'comic_callout', text: strippedBlock > 0 ? 'MY GUARD!!' : 'HOW DARE YOU!' });
-    } else if (def.id === 'low_blow') {
+      events.push({ type: 'comic_callout', text: forcedAtk ? 'OH IT’S ON!!' : (strippedBlock > 0 ? 'MY GUARD!!' : 'HOW DARE YOU!') });
+    } else if (def.id === 'groin_kick') {
       events.push({ type: 'comic_callout', text: 'NOT COOL!' });
     } else if (def.id === 'crow_peck' || def.id === 'pocket_sand_scroll') {
       events.push({ type: 'comic_callout', text: 'MY EYES!' });
-    } else if (def.id === 'throat_jab') {
-      events.push({ type: 'comic_callout', text: cancelledBuff ? 'GACK!!' : 'COUGH!' });
+    } else if (def.id === 'punch_to_throat') {
+      events.push({ type: 'comic_callout', text: 'GACK!!' });
+    } else if (def.id === 'sweep_the_leg') {
+      events.push({ type: 'comic_callout', text: 'WHOA!!' });
     } else if (def.id === 'redacted_dossier_card') {
       events.push({ type: 'comic_callout', text: 'HOW DID YOU GET THAT?!' });
     }
   }
 
+  // Poise Break calculation
   let poiseAmount = def.poiseBreak || 0;
-  if (def.poiseBreakAttacking && ctx.enemyAttacking && !ctx.enemyBroken) {
-    poiseAmount = def.poiseBreakAttacking;
-  }
-  if (cancelledBuff && def.cancelBuffPoise) {
-    poiseAmount += def.cancelBuffPoise;
-  }
   if (def.type === 'attack' && getTurn1PoiseBonus(state) > 0) {
     poiseAmount += 1;
   }
   const isPropOrSignature = def.signature || (def.gearSlot === 'Prop' && def.type === 'attack');
-  let usedChalkBonus = false;
   if (state.chalkPoiseReady && isPropOrSignature) {
     poiseAmount += 1;
     state.chalkPoiseReady = false;
-    usedChalkBonus = true;
     events.push({ type: 'chalk_poise_bonus' });
   }
 
@@ -615,61 +795,63 @@ export function playCard(state, uid) {
     }
   }
 
-  if (def.gainEnergy) {
-    state.player.energy += def.gainEnergy;
-    events.push({ type: 'energy_gained', amount: def.gainEnergy });
+  // Card Draw (unconditional or conditional Crow Peck debuff draw)
+  let totalDraw = def.drawCards
+    ? (upgraded && typeof def.upgradedDrawCards === 'number' ? def.upgradedDrawCards : def.drawCards)
+    : (upgraded && def.upgradedDrawCards ? def.upgradedDrawCards : 0);
+
+  let crowDrew = false;
+  if (def.drawIfDebuffed && wasEnemyDebuffed) {
+    totalDraw += def.drawIfDebuffed;
+    crowDrew = true;
   }
-  if (def.drawCards) {
-    const drawn = drawCards(state, def.drawCards);
+
+  if (totalDraw > 0) {
+    const drawn = drawCards(state, totalDraw);
     events.push({ type: 'cards_drawn', count: drawn.length, exhaust: def.exhaust });
   }
 
+  // Dynamic Status Message
   const kebabSuffix = kebabTriggered ? ' (+4 Dodgy Kebab gas!)' : '';
   const foe = state.enemy.shortName;
+  const displayCard = getCardDisplayName(def, upgraded);
+
   if (triggeredEnrage) {
     state.statusMessage = `BEHOLD MY FINAL FLEX! ${foe} enrages (+${state.enemy.enrageStrength} STR) & resets Poise!`;
   } else if (events.some((e) => e.type === 'poise_broken')) {
     state.statusMessage = `POISE BROKEN! ${foe} is STUNNED (${state.enemy.stunName} · 1.5× DMG)!${kebabSuffix}`;
-  } else if (def.id === 'slap_of_disrespect') {
-    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = strippedBlock > 0
-      ? `SLAP! Stripped ${strippedBlock} Block, dealt ${dmgEvt.finalDamage} dmg & broke ${poiseAmount} Poise!`
-      : `SLAP OF DISRESPECT! Dealt ${dmgEvt.finalDamage} dmg & broke ${poiseAmount} Poise!`;
-  } else if (def.id === 'whats_that') {
-    state.statusMessage = `"HUH?!" ${foe} turned around confused! Intent cancelled & drew 1 card.`;
-  } else if (def.id === 'throat_jab') {
-    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = cancelledBuff
-      ? `GACK! Throat Jab dealt ${dmgEvt.finalDamage} dmg, cancelled buff & broke ${poiseAmount} Poise!`
-      : `Throat Jab dealt ${dmgEvt.finalDamage} dmg.`;
-  } else if (def.id === 'low_blow') {
-    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `NOT COOL! Low Blow dealt ${dmgEvt.finalDamage} dmg, ${poiseAmount} Poise & Weak!${kebabSuffix}`;
-  } else if (def.id === 'crow_peck' || def.id === 'pocket_sand_scroll') {
-    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `"MY EYES!" ${def.name} dealt ${dmgEvt.finalDamage} dmg & applied Blind (-50% next atk)!`;
-  } else if (def.id === 'redacted_dossier_card') {
-    state.statusMessage = strippedBlock > 0
-      ? `DOSSIER LEAKED! Stripped ${strippedBlock} Block, applied Weak + Blind, broke ${poiseAmount} Poise & drew 1!`
-      : `DOSSIER LEAKED! Applied Weak + Blind, broke ${poiseAmount} Poise & drew 1 card!`;
+  } else if (def.id === 'pre_workout') {
+    state.statusMessage = `${displayCard}! +${pumpGain} Pump & drew 2 cards (-2 HP at end of turn).`;
   } else if (def.id === 'bob_and_weave') {
-    state.statusMessage = `Bob & Weave (+${def.block} Block)${hasTrait(state.hero, 'bad_knees') ? ' · *CRACK* (-1 HP)' : ''}! Counter-punch ready.`;
-  } else if (def.id === 'catch_your_breath') {
-    state.statusMessage = 'Pre-Workout Surge! Drew 1 card & gained +1 Energy (Exhausted).';
+    state.statusMessage = `${displayCard} (+${blockVal} Blk)! Next Attack costs -1⚡ this turn.`;
+  } else if (def.id === 'slap_of_disrespect') {
+    state.statusMessage = `SLAP! ${totalFinalDamage} dmg${strippedBlock ? `, -${strippedBlock} Blk` : ''}${forcedAtk ? ', forced Enraged Attack!' : ''}${upgraded ? ' & drew 1!' : '!'}`;
+  } else if (def.id === 'whats_that') {
+    state.statusMessage = negatedAttack
+      ? `"HUH?!" Negated ${foe}'s Attack & queued +1⚡ next turn!`
+      : `Fake-out! Queued +1⚡ next turn (no Attack to negate).`;
   } else if (def.id === 'folding_chair') {
-    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `CLANG! Folded a steel chair over ${foe} for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise!${kebabSuffix}`;
+    state.statusMessage = `CLANG! ${displayCard} smashed ${foe} for ${totalFinalDamage} dmg & shuffled Splintered Chair!${kebabSuffix}`;
   } else if (def.id === 'trolley_charge') {
-    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `CRASH! Shopping trolley nailed ${foe} for ${dmgEvt.finalDamage} dmg & ${poiseAmount} Poise!${kebabSuffix}`;
-  } else if (def.damage > 0) {
-    const dmgEvt = events.find((e) => e.type === 'enemy_damaged');
-    state.statusMessage = `One-Two Jab popped ${foe} for ${dmgEvt.finalDamage} dmg${dmgEvt.boosted ? ' (1.5× Stunned!)' : ''}!`;
-  } else if (def.block > 0) {
-    const blkAmt = def.block + (def.id === 'cone_block' ? state.coneBonus : 0);
-    state.statusMessage = `Cone Block (+${blkAmt} Block)${hasTrait(state.hero, 'bad_knees') ? ' · Bad Knees cracked (-1 HP)!' : '.'}`;
+    state.statusMessage = `CRASH! ${displayCard} (${ctx.cardsPlayedThisTurn} setup cards) hit for ${totalFinalDamage} dmg!${kebabSuffix}`;
+  } else if (def.id === 'haymaker') {
+    const bonusNote = ctx.skillsPlayedThisTurn === 0 ? ' (No-Skill Bonus!)' : '';
+    state.statusMessage = `${displayCard} walloped ${foe} for ${totalFinalDamage} dmg${bonusNote}!${kebabSuffix}`;
+  } else if (def.id === 'sweep_the_leg') {
+    state.statusMessage = `${displayCard} hit for ${totalFinalDamage} dmg & applied Off-Balance (+50% dmg)!`;
+  } else if (def.id === 'groin_kick') {
+    state.statusMessage = `NOT COOL! ${displayCard} hit for ${totalFinalDamage} dmg & applied Weak (-25% Atk)!`;
+  } else if (def.id === 'punch_to_throat') {
+    state.statusMessage = `GACK! ${displayCard} hit for ${totalFinalDamage} dmg & applied Muzzled!`;
+  } else if (def.id === 'crow_peck') {
+    state.statusMessage = `"MY EYES!" ${displayCard} dealt ${totalFinalDamage} dmg${crowDrew ? ' & drew 1 card!' : '!'}`;
+  } else if (def.id === 'redacted_dossier_card') {
+    state.statusMessage = `DOSSIER LEAKED! Stripped Block, applied Off-Balance + Weak + Muzzled & drew ${totalDraw}!`;
+  } else if (totalFinalDamage > 0) {
+    state.statusMessage = `${displayCard} hit ${foe} for ${totalFinalDamage} dmg!`;
   }
 
+  // Wave / Victory check
   if (state.enemy.hp <= 0) {
     const wave = advanceEnemyWave(state);
     if (wave.advanced) {
@@ -688,8 +870,29 @@ export function playCard(state, uid) {
 
 export function beginEnemyTurn(state) {
   if (state.phase !== 'player') return [];
+  const events = [];
+
+  // Pre-Workout end-of-turn self-damage!
+  if (state.player.endTurnSelfDamage > 0) {
+    const burn = state.player.endTurnSelfDamage;
+    state.player.endTurnSelfDamage = 0;
+    state.player.hp = Math.max(0, state.player.hp - burn);
+    events.push({ type: 'pre_workout_burn', amount: burn });
+    if (state.player.hp <= 0) {
+      state.phase = 'defeat';
+      state.statusMessage = 'Pre-Workout heart palpitations took you out!';
+      events.push({ type: 'defeat' });
+      return events;
+    }
+  }
+
   state.phase = 'enemy';
   state.selectedUid = null;
+  state.player.nextAttackDiscount = 0;
+
+  // Tick down player turn-based debuffs
+  if (state.player.weak > 0) state.player.weak -= 1;
+  if (state.player.offBalance > 0) state.player.offBalance -= 1;
 
   const discardedCount = state.hand.length;
   while (state.hand.length > 0) {
@@ -698,7 +901,16 @@ export function beginEnemyTurn(state) {
 
   state.enemy.block = 0;
 
-  return [{ type: 'turn_ended', discardedCount }];
+  events.push({ type: 'turn_ended', discardedCount });
+  return events;
+}
+
+function tickEnemyStatusesAtTurnEnd(enemy) {
+  if (enemy.offBalance > 0) enemy.offBalance -= 1;
+  if (enemy.weak > 0) enemy.weak -= 1;
+  if (enemy.muzzled > 0) enemy.muzzled -= 1;
+  enemy.blind = false;
+  enemy.forcedAttack = false;
 }
 
 export function resolveEnemyAction(state) {
@@ -713,6 +925,7 @@ export function resolveEnemyAction(state) {
     state.enemy.intentCancelled = false;
     state.enemy.cancelledReason = null;
     state.enemy.poise = state.enemy.maxPoise;
+    tickEnemyStatusesAtTurnEnd(state.enemy);
     state.enemy.intentIndex = (state.enemy.intentIndex + 1) % intents.length;
     state.statusMessage = `${foe} recovers and resets ${state.enemy.maxPoise} Poise!`;
     events.push({ type: 'enemy_stun_skipped' });
@@ -720,16 +933,14 @@ export function resolveEnemyAction(state) {
   }
 
   if (state.enemy.intentCancelled) {
-    const wasThroat = state.enemy.cancelledReason === 'throat_jab';
     state.enemy.intentCancelled = false;
     state.enemy.cancelledReason = null;
+    tickEnemyStatusesAtTurnEnd(state.enemy);
     state.enemy.intentIndex = (state.enemy.intentIndex + 1) % intents.length;
-    state.statusMessage = wasThroat
-      ? `${foe} wheezes and skips their buff!`
-      : `"Hey, nobody’s back there!" ${foe} wasted their turn!`;
+    state.statusMessage = `"Hey, nobody’s back there!" ${foe} wasted their attack!`;
     events.push({
       type: 'enemy_cancelled_skipped',
-      callout: wasThroat ? '*COUGH!*' : 'HUH?!',
+      callout: 'HUH?!',
     });
     return events;
   }
@@ -741,7 +952,12 @@ export function resolveEnemyAction(state) {
     if (intent.strengthGain > 0) {
       state.enemy.strength += intent.strengthGain;
     }
-    state.statusMessage = `${foe} uses ${intent.name}! +${intent.block} Block${intent.strengthGain ? ` & +${intent.strengthGain} STR` : ''}!`;
+    if (intent.muzzledApplied) {
+      events.push({ type: 'comic_callout', text: '*GACK!* MUZZLED!' });
+      state.statusMessage = `MUZZLED! ${foe}'s ${intent.name} was halved (+${intent.block} Block, 0 STR)!`;
+    } else {
+      state.statusMessage = `${foe} uses ${intent.name}! +${intent.block} Block${intent.strengthGain ? ` & +${intent.strengthGain} STR` : ''}!`;
+    }
     events.push({
       type: 'enemy_flex',
       block: intent.block,
@@ -751,10 +967,7 @@ export function resolveEnemyAction(state) {
   } else if (intent.type === 'attack') {
     let rawDamage = intent.totalDamage;
     const wasBlind = state.enemy.blind;
-    const wasWeak = state.enemy.weak;
-
-    state.enemy.weak = false;
-    state.enemy.blind = false;
+    const wasWeak = (state.enemy.weak || 0) > 0;
 
     if (wasBlind) {
       events.push({ type: 'comic_callout', text: 'MY EYES!' });
@@ -780,14 +993,12 @@ export function resolveEnemyAction(state) {
       state.stats.damageBlocked += blocked;
     }
 
-    // Tier 3/4 Toxic Gym-Oil twist adds +poisonBurn on unblocked hit
     let poisonExtra = 0;
     if (remaining > 0 && state.enemy.poisonBurn > 0) {
       poisonExtra = state.enemy.poisonBurn;
       remaining += poisonExtra;
     }
 
-    // Tier 2/4 Faction Iron-Plate twist: boss fortifies Block on attack turns
     if (state.enemy.attackBlockGain > 0) {
       state.enemy.block += state.enemy.attackBlockGain;
     }
@@ -836,47 +1047,7 @@ export function resolveEnemyAction(state) {
       return events;
     }
 
-    if (state.player.riposteStacks > 0) {
-      const stacks = state.player.riposteStacks;
-      let anyEnrage = false;
-      for (let i = 0; i < stacks; i += 1) {
-        if (state.enemy.hp <= 0) break;
-        const dmgResult = applyDamageToEnemy(state, 8, true);
-        if (dmgResult.triggeredEnrage) {
-          anyEnrage = true;
-          events.push({ type: 'enemy_enraged' });
-        }
-        const poiseResult = dmgResult.triggeredEnrage
-          ? { brokenNow: false, pipsLost: 0 }
-          : applyPoiseBreak(state, 1, true);
-        events.push({
-          type: 'riposte_counter',
-          ...dmgResult,
-          pipsLost: poiseResult.pipsLost,
-          brokenNow: poiseResult.brokenNow,
-        });
-      }
-
-      if (state.enemy.hp <= 0) {
-        const wave = advanceEnemyWave(state);
-        if (wave.advanced) {
-          events.push({ type: 'wave_advanced', ...wave });
-          return events;
-        }
-        state.phase = 'victory';
-        state.statusMessage = `Your Bob & Weave counter-punch KO’d ${foe}!`;
-        events.push({ type: 'victory' });
-        return events;
-      }
-
-      if (anyEnrage) {
-        state.statusMessage = `BEHOLD MY FINAL FLEX! Your counter-punch triggered ${foe}’s Phase 2 Enrage!`;
-      } else if (state.enemy.broken) {
-        state.statusMessage = `Bob & Weave counter-punch SHATTERED all ${state.enemy.maxPoise} Poise!`;
-      } else {
-        state.statusMessage = `Bob & Weave counter-punched ${foe}!${addedDazzled ? ' · +1 Dazzled!' : ''}`;
-      }
-    } else if (remaining === 0) {
+    if (remaining === 0) {
       state.statusMessage = `Full-Blocked ${intent.name}!${immuneToDazzled ? ' (Dazzled immune!)' : addedDazzled ? ' (+1 Dazzled!)' : ''}`;
     } else {
       const extraNote = dramaTriggered
@@ -888,6 +1059,7 @@ export function resolveEnemyAction(state) {
     }
   }
 
+  tickEnemyStatusesAtTurnEnd(state.enemy);
   state.enemy.intentIndex = (state.enemy.intentIndex + 1) % intents.length;
   return events;
 }
@@ -897,12 +1069,15 @@ export function startNextPlayerTurn(state) {
   state.turn += 1;
   state.player.block = 0;
   state.player.riposteStacks = 0;
+  state.player.cardsPlayedThisTurn = 0;
+  state.player.skillsPlayedThisTurn = 0;
+  state.player.nextAttackDiscount = 0;
 
   const events = [];
   let bonusEnergy = state.player.nextTurnBonusEnergy || 0;
   state.player.nextTurnBonusEnergy = 0;
 
-  // Triple-Scoop Pre-Workout: +1 Energy on Turn 2, then CRASH on Turn 3!
+  // Triple-Scoop Pre-Workout ritual: +1 Energy on Turn 2, then CRASH on Turn 3!
   let preWorkoutCrashedNow = false;
   let tripleScoopTurn2 = false;
   if (state.activeRitual === 'triple_scoop') {
@@ -932,7 +1107,7 @@ export function startNextPlayerTurn(state) {
   } else if (tripleScoopTurn2) {
     state.statusMessage = 'Turn 2 — TRIPLE-SCOOP PEAK! +1⚡ Energy & +4 ATK DMG (Crash next turn!)';
   } else if (bonusEnergy > 0) {
-    state.statusMessage = `Turn ${state.turn} — Drama Queen energy (+${bonusEnergy}⚡)!`;
+    state.statusMessage = `Turn ${state.turn} — Bonus energy (+${bonusEnergy}⚡)!`;
   } else if (hasTrait(state.hero, 'forgot_glasses')) {
     state.statusMessage = `Turn ${state.turn} — Intent is blurry! Tap the Intent banner to squint.`;
   } else if (nextIntent.warning) {

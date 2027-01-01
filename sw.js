@@ -1,6 +1,6 @@
 // Flex of the Bloodline — Offline-First Service Worker (Cache-First for Local App Shell & Assets)
 
-const CACHE_NAME = 'flex-bloodline-v10';
+const CACHE_NAME = 'flex-bloodline-v11';
 
 const CORE_ASSETS = [
   './',
