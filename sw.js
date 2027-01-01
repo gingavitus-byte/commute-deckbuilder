@@ -1,6 +1,6 @@
 // Flex of the Bloodline — Offline-First Service Worker (Cache-First for Local App Shell & Assets)
 
-const CACHE_NAME = 'flex-bloodline-v4.2';
+const CACHE_NAME = 'flex-bloodline-v5';
 
 const CORE_ASSETS = [
   './',
@@ -22,8 +22,9 @@ const CORE_ASSETS = [
   './assets/goblins.jpg',
   './assets/bram.jpg',
   './assets/snively.jpg',
-  './assets/icon-192.png',
-  './assets/icon-512.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
