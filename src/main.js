@@ -27,6 +27,7 @@ import {
   toRoman,
 } from './bloodline.js';
 import {
+  advanceEnemyWave,
   beginEnemyTurn,
   canPlayCard,
   createCombatState,
@@ -44,6 +45,7 @@ import {
 import {
   ARENA_BACKDROPS,
   buildRareFixerConfig,
+  buildRareFixerQueue,
   getArenaForTier,
   getMerchantById,
   getStreetMisfitById,
@@ -157,6 +159,9 @@ const dom = {
 
   combatArenaBg: document.getElementById('combat-arena-bg'),
   combatEnemyName: document.getElementById('combat-enemy-name'),
+  enemyWavePill: document.getElementById('enemy-wave-pill'),
+  enemyWaveTrack: document.getElementById('enemy-wave-track'),
+  bossArtFrame: document.querySelector('.stage-boss-art-frame'),
   enemyPortraitImg: document.getElementById('enemy-portrait-img'),
   enemySoftMissingCard: document.getElementById('enemy-soft-missing-card'),
   enemySoftMissingName: document.getElementById('enemy-soft-missing-name'),
@@ -540,7 +545,9 @@ function renderArrivalScreen() {
     `;
   } else if (enc.type === 'rare_fixer') {
     const guardCount = enc.guardCount || 2;
+    const totalWaves = guardCount + 1;
     const fixerCfg = buildRareFixerConfig(guardCount, loc.suburb);
+    const hasPortrait = Boolean(fixerCfg.portrait && !fixerCfg.softMissingArt);
     encounterCardHtml = `
       <div class="arrival-card rare-fixer-card">
         <div class="bronze-rivets" aria-hidden="true">
@@ -548,25 +555,31 @@ function renderArrivalScreen() {
           <span class="rivet bl"></span><span class="rivet br"></span>
         </div>
         <div class="arrival-art-banner rare-fixer-banner">
-          <img src="${ARENA_BACKDROPS.rare}" alt="Syndicate Drop" class="arrival-art-img" draggable="false" />
-          <div class="arrival-art-scrim rare-scrim"></div>
-          <div class="fixer-classified-emblem" aria-hidden="true">
-            <span class="fixer-classified-stamp">5% RARE · CLASSIFIED</span>
-            <span class="fixer-classified-glyph">🕶️📁</span>
-          </div>
+          <img src="${hasPortrait ? fixerCfg.portrait : ARENA_BACKDROPS.rare}" alt="${fixerCfg.name}" class="arrival-art-img" draggable="false" />
+          <div class="arrival-art-scrim${hasPortrait ? '' : ' rare-scrim'}"></div>
+          ${
+            hasPortrait
+              ? ''
+              : `
+                <div class="fixer-classified-emblem" aria-hidden="true">
+                  <span class="fixer-classified-stamp">5% RARE · ${totalWaves} WAVES</span>
+                  <span class="fixer-classified-glyph">🕶️📁</span>
+                </div>
+              `
+          }
           <span class="arrival-tag fixer-tag">★ RARE SYNDICATE FIXER</span>
-          <span class="arrival-stakes-tag">+${guardCount} GUARD${guardCount > 1 ? 'S' : ''} · NON-LETHAL</span>
+          <span class="arrival-stakes-tag">${guardCount} GUARD${guardCount > 1 ? 'S' : ''} + FIXER</span>
         </div>
         <div class="arrival-card-body">
           <h2 class="arrival-card-title">${fixerCfg.name}</h2>
-          <p class="arrival-card-copy">${fixerCfg.introMsg}</p>
+          <p class="arrival-card-copy">Fight <strong>${guardCount}× Sterling Security Detail</strong> one-by-one before facing Commissioner Sterling in the final wave!</p>
           <div class="arrival-reward-row fixer-loot-row">
             <span>📁 Redacted Dossier (-20% Boss Armor)</span>
             <span>💰 +75G · +2 Intel</span>
             <span>★ Rare Card</span>
           </div>
           <button id="start-fixer-btn" class="primary-cta-btn fixer-cta-btn" type="button">
-            INTERCEPT THE FIXER! (CLAIM DOSSIER)
+            FIGHT ${totalWaves}-WAVE GAUNTLET! (CLAIM DOSSIER)
           </button>
         </div>
       </div>
@@ -816,10 +829,10 @@ function renderArrivalScreen() {
   });
 
   document.getElementById('start-fixer-btn')?.addEventListener('click', () => {
-    const fixerCfg = buildRareFixerConfig(enc.guardCount || 2, loc.suburb);
+    const fixerQueue = buildRareFixerQueue(enc.guardCount, loc.suburb);
     haptics.tap();
     sfx.enrageRoar();
-    startCombatWithEnemy(fixerCfg);
+    startCombatWithEnemy(fixerQueue);
   });
 
   document.getElementById('start-ambush-btn')?.addEventListener('click', () => {
@@ -1380,16 +1393,77 @@ function startCombatWithEnemy(enemyConfig) {
   renderCombatAll();
 }
 
+function triggerWaveAdvanceJuice(waveEvt) {
+  sfx.enrageRoar();
+  haptics.heavyProp();
+  if (dom.bossArtFrame) {
+    retriggerClass(dom.bossArtFrame, 'wave-enter');
+  }
+  retriggerClass(dom.battleShell, 'shake-light');
+  spawnFloat(
+    dom.enemyFloats,
+    waveEvt.waveIndex >= waveEvt.totalWaves
+      ? 'FINAL WAVE!'
+      : `WAVE ${waveEvt.waveIndex}/${waveEvt.totalWaves}!`,
+    'gold',
+    0
+  );
+  if (waveEvt.callout) {
+    showComicCallout(waveEvt.callout);
+  }
+}
+
 function renderEnemy() {
   const { enemy } = state;
   const intent = getCurrentIntent(state);
   const needsSquint = hasTrait(state.hero, 'forgot_glasses') && !state.intentRevealed;
+  const totalWaves = Array.isArray(state.encounterQueue) ? state.encounterQueue.length : 1;
+  const isMultiWave = totalWaves > 1;
 
   if (dom.combatArenaBg && state.arena && dom.combatArenaBg.getAttribute('src') !== state.arena) {
     dom.combatArenaBg.setAttribute('src', state.arena);
   }
 
   dom.combatEnemyName.textContent = enemy.name;
+  if (dom.enemyWavePill) {
+    dom.enemyWavePill.classList.toggle('hidden', !isMultiWave);
+    if (isMultiWave) {
+      const isFinal = state.waveIndex >= totalWaves;
+      dom.enemyWavePill.textContent = isFinal
+        ? `FINAL ${state.waveIndex}/${totalWaves}`
+        : `WAVE ${state.waveIndex}/${totalWaves}`;
+      dom.enemyWavePill.classList.toggle('is-final-wave', isFinal);
+    }
+  }
+
+  if (dom.enemyWaveTrack) {
+    dom.enemyWaveTrack.classList.toggle('hidden', !isMultiWave);
+    if (isMultiWave) {
+      dom.enemyWaveTrack.innerHTML = state.encounterQueue
+        .map((entry, idx) => {
+          const waveNum = idx + 1;
+          const isCleared = waveNum < state.waveIndex;
+          const isActive = waveNum === state.waveIndex;
+          const isBoss = waveNum === totalWaves;
+          const label = entry.wavePipLabel || (isBoss ? 'Commissioner' : `Guard ${waveNum}`);
+          const cls = [
+            'wave-pip',
+            isCleared ? 'is-cleared' : '',
+            isActive ? 'is-active' : '',
+            isBoss ? 'is-boss' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          const prefix = isCleared ? '✓ ' : '';
+          const arrow = idx < totalWaves - 1 ? '<span class="wave-arrow" aria-hidden="true">→</span>' : '';
+          return `<span class="${cls}">${prefix}${label}</span>${arrow}`;
+        })
+        .join('');
+    } else {
+      dom.enemyWaveTrack.innerHTML = '';
+    }
+  }
+
   const useSoftMissing = Boolean(enemy.softMissingArt || !enemy.portrait);
   dom.enemyPortraitImg.classList.toggle('hidden', useSoftMissing);
   dom.enemySoftMissingCard.classList.toggle('hidden', !useSoftMissing);
@@ -2119,6 +2193,9 @@ function handleCardEvents(events) {
       case 'cards_drawn':
         if (evt.count > 0) sfx.cardDraw(0.06);
         break;
+      case 'wave_advanced':
+        schedule(() => triggerWaveAdvanceJuice(evt), 160);
+        break;
       case 'victory':
         schedule(() => sfx.victory(), 180);
         break;
@@ -2178,6 +2255,7 @@ function onEndTurn() {
     const events = resolveEnemyAction(state);
     let brokeOnRiposte = false;
     let enragedOnRiposte = false;
+    let waveAdvancedOnRiposte = false;
 
     events.forEach((evt) => {
       switch (evt.type) {
@@ -2250,6 +2328,10 @@ function onEndTurn() {
           }, 260);
           if (evt.brokenNow) brokeOnRiposte = true;
           break;
+        case 'wave_advanced':
+          waveAdvancedOnRiposte = true;
+          schedule(() => triggerWaveAdvanceJuice(evt), 340);
+          break;
         case 'victory':
           schedule(() => sfx.victory(), 420);
           break;
@@ -2267,11 +2349,13 @@ function onEndTurn() {
 
     const nextTurnDelay = enragedOnRiposte
       ? 1450
-      : brokeOnRiposte
-        ? 1050
-        : events.some((e) => e.type === 'riposte_counter')
-          ? 780
-          : 640;
+      : waveAdvancedOnRiposte
+        ? 1100
+        : brokeOnRiposte
+          ? 1050
+          : events.some((e) => e.type === 'riposte_counter')
+            ? 780
+            : 640;
 
     schedule(() => {
       ritualTooltipOpen = false;
@@ -2580,6 +2664,12 @@ dom.devEnergy.addEventListener('click', () => {
 dom.devWin.addEventListener('click', () => {
   if (!state) return;
   state.enemy.hp = 0;
+  const wave = advanceEnemyWave(state);
+  if (wave.advanced) {
+    triggerWaveAdvanceJuice(wave);
+    renderCombatAll();
+    return;
+  }
   state.phase = 'victory';
   sfx.victory();
   renderCombatAll();

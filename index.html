@@ -152,6 +152,7 @@
           <div class="boss-hud-row">
             <h1 id="combat-enemy-name" class="enemy-name">Colonel Iron Lats, Overlord of Nambour</h1>
             <div class="boss-badges">
+              <span id="enemy-wave-pill" class="boss-mini-badge wave-badge hidden">WAVE 1/3</span>
               <span id="enemy-enraged-badge" class="boss-mini-badge enraged-badge hidden">FINAL FLEX</span>
               <span id="enemy-weak-badge" class="boss-mini-badge debuff-badge hidden">WEAK</span>
               <span id="enemy-blind-badge" class="boss-mini-badge debuff-badge hidden">BLIND</span>
@@ -177,6 +178,8 @@
             <div id="poise-pips" class="poise-pips" aria-label="Enemy Poise"></div>
             <span id="poise-status" class="poise-status">4 / 4</span>
           </div>
+
+          <div id="enemy-wave-track" class="wave-track hidden" aria-label="Encounter Wave Queue"></div>
         </section>
 
         <!-- Dedicated Visual Face-Off Stage (Hero Left vs. Boss Right, >= 200px tall) -->

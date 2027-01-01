@@ -1,6 +1,6 @@
 // Flex of the Bloodline — Offline-First Service Worker (Cache-First for Local App Shell & Assets)
 
-const CACHE_NAME = 'flex-bloodline-v9';
+const CACHE_NAME = 'flex-bloodline-v10';
 
 const CORE_ASSETS = [
   './',
@@ -50,6 +50,8 @@ const CORE_ASSETS = [
   './assets/enemies/tier3/brutus-velvet-sultan.jpg',
   './assets/enemies/tier3/colonel-iron-lats.jpg',
   './assets/enemies/tier3/kazuma-chrome-flexer.jpg',
+  // Rare Encounters
+  './assets/enemies/rare/commissioner-sterling.jpg',
   // Merchants
   './assets/merchants/barbs-pawn.jpg',
   './assets/merchants/big-kev.jpg',

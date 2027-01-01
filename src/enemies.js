@@ -492,43 +492,104 @@ export function getStreetMisfitById(id) {
 // ============================================================================
 export const COMMISSIONER_STERLING_ART = {
   path: './assets/enemies/rare/commissioner-sterling.jpg',
-  available: false, // Soft-missing guard until uploaded
+  available: true,
 };
+
+export function buildSterlingSecurityDetail(guardIndex = 1, totalGuards = 2) {
+  const idx = Math.max(1, Number(guardIndex) || 1);
+  const total = Math.max(1, Math.min(3, Number(totalGuards) || 2));
+  const waveNum = idx;
+  const totalWaves = total + 1;
+  const hp = 20 + Math.floor(Math.random() * 7); // 20–26 HP
+
+  return {
+    id: `sterling_security_detail_${idx}_of_${total}`,
+    name: `Sterling Security Detail (${idx}/${total})`,
+    shortName: `Guard ${idx}`,
+    subtitle: `Syndicate Security · Wave ${waveNum}/${totalWaves}`,
+    portrait: './assets/enemies/tier1/crowbar-heavy.jpg',
+    softMissingArt: false,
+    arena: ARENA_BACKDROPS.rare,
+    enemyTier: 1,
+    isRareFixer: true,
+    isBodyguard: true,
+    guardIndex: idx,
+    guardCount: total,
+    isOverlord: false,
+    hp,
+    poise: 2,
+    startBlock: 4,
+    startStrength: 0,
+    goldReward: 0,
+    intelReward: 0,
+    stunName: 'Baton Dropped!',
+    stunDetail: 'Earpiece shattered! Takes 1.5× dmg!',
+    waveLabel: `GUARD ${idx}/${total}`,
+    wavePipLabel: `Guard ${idx}`,
+    waveEntryLog: idx === 1
+      ? `Guard 1/${total} blocks your path in front of Commissioner Sterling!`
+      : `Bodyguard ${idx}/${total} steps in!`,
+    waveCallout: idx === 1 ? 'BACK OFF, JÓNSSON!' : `GUARD ${idx}/${total} STEPPING IN!`,
+    introMsg: `Sterling Security Detail (1/${total}) raises a riot baton! Clear all ${total} guard${total > 1 ? 's' : ''} to reach Commissioner Sterling!`,
+    intents: [
+      { id: 'baton_strike', name: 'Blunt Baton Strike', type: 'attack', damage: 9, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'shield_up', name: 'Syndicate Shield-Up', type: 'defend', damage: 0, block: 9, strengthGain: 1, addsDazzled: false, warning: false },
+      { id: 'heavy_baton', name: 'Heavy Baton Sweep', type: 'attack', damage: 12, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+    ],
+  };
+}
 
 export function buildRareFixerConfig(guardCount = 2, suburbName = 'Nambour') {
   const guards = Math.max(1, Math.min(3, Number(guardCount) || 2));
-  const totalHp = 84 + guards * 14;
-  const startBlock = 8 + guards * 5;
-  const poise = 3 + (guards >= 3 ? 1 : 0);
+  const totalWaves = guards + 1;
 
   return {
     id: `commissioner_sterling_g${guards}`,
-    name: `Commissioner Julian "The Fixer" Sterling (+${guards} Guard${guards > 1 ? 's' : ''})`,
-    shortName: 'The Fixer',
-    subtitle: `5% RARE ENCOUNTER · Syndicate Fixer & ${guards} Bodyguard${guards > 1 ? 's' : ''}`,
+    name: 'Commissioner Julian "The Fixer" Sterling',
+    shortName: 'Commissioner Sterling',
+    subtitle: `5% RARE BOSS · Final Wave ${totalWaves}/${totalWaves} (${suburbName})`,
     portrait: COMMISSIONER_STERLING_ART.available ? COMMISSIONER_STERLING_ART.path : null,
     expectedPortraitPath: COMMISSIONER_STERLING_ART.path,
     softMissingArt: !COMMISSIONER_STERLING_ART.available,
     arena: ARENA_BACKDROPS.rare,
     enemyTier: 2,
     isRareFixer: true,
+    isBodyguard: false,
     guardCount: guards,
     isOverlord: false,
-    hp: totalHp,
-    poise,
-    startBlock,
+    hp: 78,
+    poise: 3,
+    startBlock: 10,
     startStrength: guards >= 3 ? 1 : 0,
     goldReward: 75,
     intelReward: 2,
     stunName: 'Briefcase Spilled!',
     stunDetail: 'Redacted files flying everywhere! Takes 1.5× dmg!',
-    introMsg: `"Your father Björn wouldn’t sell the Iron Anchor, Jónsson. Guards—handle this!" (${guards} Syndicate Guard${guards > 1 ? 's' : ''}!)`,
+    waveLabel: 'FINAL WAVE · FIXER',
+    wavePipLabel: 'Commissioner',
+    waveEntryLog: 'Commissioner Sterling enters the ring!',
+    waveCallout: 'FINE—I’LL HANDLE THIS MYSELF!',
+    introMsg: `"Your father Björn wouldn’t sell the Iron Anchor, Jónsson. Detail—handle this!" (${guards} Bodyguard${guards > 1 ? 's' : ''} + The Fixer!)`,
     intents: [
-      { id: 'guards_rush', name: `${guards}× Syndicate Guards Rush`, type: 'attack', damage: 11 + guards * 2, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
-      { id: 'bribe_ref', name: 'Bribe the Ref & Shield Wall', type: 'defend', damage: 0, block: 12 + guards * 2, strengthGain: 2, addsDazzled: false, warning: false },
-      { id: 'eviction_order', name: 'Iron Anchor Eviction Order', type: 'attack', damage: 17 + guards * 2, block: 0, strengthGain: 0, addsDazzled: true, warning: true },
+      { id: 'bribe_ref', name: 'Bribe the Ref & Shield Wall', type: 'defend', damage: 0, block: 12, strengthGain: 2, addsDazzled: false, warning: false },
+      { id: 'briefcase_bash', name: 'Monogrammed Briefcase Bash', type: 'attack', damage: 13, block: 0, strengthGain: 0, addsDazzled: false, warning: false },
+      { id: 'eviction_order', name: 'Iron Anchor Eviction Order', type: 'attack', damage: 17, block: 0, strengthGain: 0, addsDazzled: true, warning: true },
     ],
   };
+}
+
+export function buildRareFixerQueue(guardCount = null, suburbName = 'Nambour') {
+  const guards =
+    typeof guardCount === 'number' && guardCount >= 1 && guardCount <= 3
+      ? Math.floor(guardCount)
+      : Math.floor(Math.random() * 3) + 1; // 1d3 bodyguards
+
+  const queue = [];
+  for (let i = 1; i <= guards; i += 1) {
+    queue.push(buildSterlingSecurityDetail(i, guards));
+  }
+  queue.push(buildRareFixerConfig(guards, suburbName));
+  return queue;
 }
 
 export function getOverlordIdentity(suburbName, weekKey, tier = 1, nemesisEntry = null) {

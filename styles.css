@@ -5027,5 +5027,100 @@ button.intent-banner.intent-squintable {
   display: block;
 }
 
+/* Sequential Multi-Wave Encounter Queue Pill & Transition Animation */
+.wave-badge {
+  background: linear-gradient(180deg, #ff7a45 0%, #c93636 62%, #7d1724 100%);
+  color: #fff6df;
+  border-color: #ffd36e;
+  box-shadow: 0 0 8px rgba(255, 168, 76, 0.55), 0 1.5px 0 var(--ink);
+  letter-spacing: 0.05em;
+}
+
+.wave-badge.is-final-wave {
+  background: linear-gradient(180deg, #f8d474 0%, #d49f38 55%, #8f5a16 100%);
+  color: #130b1e;
+  border-color: #fff3c4;
+}
+
+.wave-track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(18, 10, 32, 0.78);
+  border: 1.5px solid rgba(201, 155, 59, 0.65);
+  overflow: hidden;
+}
+
+.wave-pip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #bda8d4;
+  background: rgba(34, 21, 56, 0.85);
+  border: 1.25px solid rgba(201, 155, 59, 0.35);
+  white-space: nowrap;
+}
+
+.wave-pip.is-cleared {
+  color: #8df2bd;
+  background: rgba(20, 62, 46, 0.85);
+  border-color: rgba(110, 231, 183, 0.6);
+  text-decoration: line-through;
+  opacity: 0.82;
+}
+
+.wave-pip.is-active {
+  color: #fff8e2;
+  background: linear-gradient(180deg, #ef5757 0%, #a51e28 100%);
+  border-color: #ffd36e;
+  box-shadow: 0 0 8px rgba(239, 87, 87, 0.55);
+}
+
+.wave-pip.is-boss.is-active {
+  color: #130b1e;
+  background: linear-gradient(180deg, #ffe285 0%, #d49f38 100%);
+  border-color: #fff6d6;
+  box-shadow: 0 0 10px rgba(248, 212, 116, 0.75);
+}
+
+.wave-arrow {
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--bronze-bright);
+  flex-shrink: 0;
+}
+
+.stage-boss-art-frame.wave-enter {
+  animation: waveEnterSlide 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes waveEnterSlide {
+  0% {
+    opacity: 0.25;
+    transform: translateX(26px) scale(0.94);
+    filter: brightness(1.45);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(-3px) scale(1.02);
+    filter: brightness(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+
 
 

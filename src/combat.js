@@ -49,14 +49,96 @@ export function formatCardTitle(state, rawName) {
   return rawName;
 }
 
-export function createCombatState(bloodline, enemyConfig = null) {
+function buildActiveEnemyState(cfg, hero) {
+  const enemyMaxPoise = cfg.poise + (hasTrait(hero, 'no_indoor_voice') ? 1 : 0);
+  const enrageThreshold = cfg.hasEnrage ? Math.floor(cfg.hp / 2) : 0;
+
+  return {
+    id: cfg.id,
+    name: cfg.name,
+    shortName: cfg.shortName,
+    subtitle: cfg.subtitle,
+    portrait: cfg.portrait ?? null,
+    softMissingArt: Boolean(cfg.softMissingArt),
+    isOverlord: Boolean(cfg.isOverlord),
+    isKingslayer: Boolean(cfg.isKingslayer),
+    isBodyguard: Boolean(cfg.isBodyguard),
+    waveLabel: cfg.waveLabel || null,
+    nemesisTaunt: cfg.nemesisTaunt || null,
+    hp: cfg.hp,
+    maxHp: cfg.hp,
+    block: cfg.startBlock || 0,
+    strength: cfg.startStrength || 0,
+    poise: enemyMaxPoise,
+    maxPoise: enemyMaxPoise,
+    hasEnrage: Boolean(cfg.hasEnrage),
+    enrageThreshold,
+    enrageStrength: cfg.enrageStrength || 3,
+    enrageBlock: cfg.enrageBlock || 0,
+    attackBlockGain: cfg.attackBlockGain || 0,
+    poisonBurn: cfg.poisonBurn || 0,
+    stunName: cfg.stunName || 'Cape Tangled!',
+    stunDetail: cfg.stunDetail || 'Takes 1.5× damage this turn.',
+    intents: cfg.intents,
+    broken: false,
+    brokenDuringEnemyTurn: false,
+    enraged: false,
+    weak: false,
+    blind: false,
+    intentCancelled: false,
+    cancelledReason: null, // 'distracted' | 'throat_jab'
+    intentIndex: 0,
+  };
+}
+
+export function advanceEnemyWave(state) {
+  if (!state || !Array.isArray(state.encounterQueue)) {
+    return { advanced: false };
+  }
+  if (state.waveIndex >= state.encounterQueue.length) {
+    return { advanced: false };
+  }
+
+  const defeatedShortName = state.enemy?.shortName || 'Enemy';
+  state.waveIndex += 1;
+  const nextCfg = state.encounterQueue[state.waveIndex - 1];
+  state.enemy = buildActiveEnemyState(nextCfg, state.hero);
+  state.intentRevealed = Boolean(state.dossierApplied) || !hasTrait(state.hero, 'forgot_glasses');
+
+  const entryLog =
+    nextCfg.waveEntryLog || `${nextCfg.shortName || nextCfg.name} enters the ring!`;
+  state.statusMessage = `${defeatedShortName} KO'd! ${entryLog}`;
+
+  return {
+    advanced: true,
+    defeatedShortName,
+    waveIndex: state.waveIndex,
+    totalWaves: state.encounterQueue.length,
+    nextEnemy: state.enemy,
+    entryLog,
+    callout: nextCfg.waveCallout || null,
+  };
+}
+
+export function createCombatState(bloodline, enemyOrQueue = null) {
   const hero = bloodline.currentHero;
-  const cfg = enemyConfig || buildOverlordConfig('Nambour', 'default', 1, null);
+
+  let encounterQueue;
+  if (Array.isArray(enemyOrQueue) && enemyOrQueue.length > 0) {
+    encounterQueue = enemyOrQueue.map((entry) => ({ ...entry }));
+  } else if (enemyOrQueue && Array.isArray(enemyOrQueue.encounterQueue) && enemyOrQueue.encounterQueue.length > 0) {
+    encounterQueue = enemyOrQueue.encounterQueue.map((entry) => ({ ...entry }));
+  } else {
+    encounterQueue = [enemyOrQueue ? { ...enemyOrQueue } : buildOverlordConfig('Nambour', 'default', 1, null)];
+  }
+
+  const firstCfg = encounterQueue[0];
+  const finalCfg = encounterQueue[encounterQueue.length - 1];
   const activeRitual = hero.activeRitual || null;
 
   const soreLoserActive =
     hasTrait(hero, 'sore_loser') &&
-    (Boolean(cfg.isKingslayer) || (cfg.isOverlord && Boolean(bloodline.nemesis?.varekKilledPrevGen)));
+    (Boolean(finalCfg.isKingslayer) || (finalCfg.isOverlord && Boolean(bloodline.nemesis?.varekKilledPrevGen)));
 
   const extraCards = [];
   if (hasTrait(hero, 'kleptomaniac')) extraCards.push('stolen_milk_crate');
@@ -100,18 +182,17 @@ export function createCombatState(bloodline, enemyConfig = null) {
     (activeRitual === 'mixtape' ? 1 : 0) +
     (activeRitual === 'cheat_day' ? -1 : 0);
 
-  const enemyMaxPoise = cfg.poise + (hasTrait(hero, 'no_indoor_voice') ? 1 : 0);
-  const enrageThreshold = cfg.hasEnrage ? Math.floor(cfg.hp / 2) : 0;
-
   const state = {
     turn: 1,
     phase: 'player', // 'player' | 'enemy' | 'victory' | 'defeat'
     hero,
-    enemyConfig: cfg,
-    arena: cfg.arena || './assets/arenas/midnight-mall-carpark.jpg',
-    isOverlordFight: Boolean(cfg.isOverlord),
-    isRareFixerFight: Boolean(cfg.isRareFixer),
-    dossierApplied: Boolean(cfg.dossierApplied),
+    encounterQueue,
+    waveIndex: 1, // 1-based active wave counter
+    enemyConfig: finalCfg, // Final enemy holds overall encounter loot/stakes metadata
+    arena: firstCfg.arena || finalCfg.arena || './assets/arenas/midnight-mall-carpark.jpg',
+    isOverlordFight: Boolean(finalCfg.isOverlord),
+    isRareFixerFight: Boolean(finalCfg.isRareFixer),
+    dossierApplied: Boolean(finalCfg.dossierApplied),
     gymHeavyBag: bloodline.gymUpgrades?.heavyBag || 0,
     gymWristTape: bloodline.gymUpgrades?.wristTape || 0,
     tonicActive: Boolean(hero.tonicActive),
@@ -122,7 +203,7 @@ export function createCombatState(bloodline, enemyConfig = null) {
     jabBonus: hero.cardUpgrades?.jabBonus || 0,
     coneBonus: hero.cardUpgrades?.coneBonus || 0,
     soreLoserActive,
-    intentRevealed: Boolean(cfg.dossierApplied) || !hasTrait(hero, 'forgot_glasses'),
+    intentRevealed: Boolean(finalCfg.dossierApplied) || !hasTrait(hero, 'forgot_glasses'),
     turn1StolenGold: hasTrait(hero, 'kleptomaniac') ? 15 : 0,
     player: {
       hp: startHp,
@@ -134,38 +215,7 @@ export function createCombatState(bloodline, enemyConfig = null) {
       riposteStacks: 0,
       trippedFirstHit: false,
     },
-    enemy: {
-      name: cfg.name,
-      shortName: cfg.shortName,
-      subtitle: cfg.subtitle,
-      portrait: cfg.portrait,
-      isOverlord: Boolean(cfg.isOverlord),
-      isKingslayer: Boolean(cfg.isKingslayer),
-      nemesisTaunt: cfg.nemesisTaunt || null,
-      hp: cfg.hp,
-      maxHp: cfg.hp,
-      block: cfg.startBlock || 0,
-      strength: cfg.startStrength || 0,
-      poise: enemyMaxPoise,
-      maxPoise: enemyMaxPoise,
-      hasEnrage: Boolean(cfg.hasEnrage),
-      enrageThreshold,
-      enrageStrength: cfg.enrageStrength || 3,
-      enrageBlock: cfg.enrageBlock || 0,
-      attackBlockGain: cfg.attackBlockGain || 0,
-      poisonBurn: cfg.poisonBurn || 0,
-      stunName: cfg.stunName || 'Cape Tangled!',
-      stunDetail: cfg.stunDetail || 'Takes 1.5× damage this turn.',
-      intents: cfg.intents,
-      broken: false,
-      brokenDuringEnemyTurn: false,
-      enraged: false,
-      weak: false,
-      blind: false,
-      intentCancelled: false,
-      cancelledReason: null, // 'distracted' | 'throat_jab'
-      intentIndex: 0,
-    },
+    enemy: buildActiveEnemyState(firstCfg, hero),
     drawPile: deck,
     hand: [],
     discardPile: [],
@@ -173,7 +223,7 @@ export function createCombatState(bloodline, enemyConfig = null) {
     selectedUid: null,
     statusMessage: soreLoserActive
       ? 'SORE LOSER VENGEANCE! +4 attack dmg & +1 extra Poise on Turn 1!'
-      : cfg.introMsg || `${cfg.shortName} squares up! Tap a card to ready.`,
+      : firstCfg.introMsg || `${firstCfg.shortName} squares up! Tap a card to ready.`,
     stats: {
       cardsPlayed: 0,
       poiseBreaks: 0,
@@ -621,11 +671,16 @@ export function playCard(state, uid) {
   }
 
   if (state.enemy.hp <= 0) {
-    state.phase = 'victory';
-    state.statusMessage = state.enemy.isOverlord
-      ? `${foe} yells "THIS ISN’T OVER!" and topples off the ramparts!`
-      : `${foe} scrambles away down the alley!`;
-    events.push({ type: 'victory' });
+    const wave = advanceEnemyWave(state);
+    if (wave.advanced) {
+      events.push({ type: 'wave_advanced', ...wave });
+    } else {
+      state.phase = 'victory';
+      state.statusMessage = state.enemy.isOverlord
+        ? `${foe} yells "THIS ISN’T OVER!" and topples off the ramparts!`
+        : `${foe} scrambles away down the alley!`;
+      events.push({ type: 'victory' });
+    }
   }
 
   return events;
@@ -803,6 +858,11 @@ export function resolveEnemyAction(state) {
       }
 
       if (state.enemy.hp <= 0) {
+        const wave = advanceEnemyWave(state);
+        if (wave.advanced) {
+          events.push({ type: 'wave_advanced', ...wave });
+          return events;
+        }
         state.phase = 'victory';
         state.statusMessage = `Your Bob & Weave counter-punch KO’d ${foe}!`;
         events.push({ type: 'victory' });
