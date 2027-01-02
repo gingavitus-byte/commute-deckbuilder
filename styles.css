@@ -4611,8 +4611,10 @@ button.intent-banner.intent-squintable {
 /* 16:9 Iron Anchor Gym (Est. 1972) Header Banner with Dark Bottom Scrim */
 .gym-hero-banner {
   position: relative;
+  flex-shrink: 0;
   width: 100%;
   aspect-ratio: 16 / 9;
+  min-height: 196px;
   border-radius: 12px;
   overflow: hidden;
   border: 2.5px solid var(--bronze);
@@ -4637,11 +4639,50 @@ button.intent-banner.intent-squintable {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(19, 11, 30, 0.08) 0%,
+    rgba(19, 11, 30, 0.28) 0%,
     rgba(19, 11, 30, 0.34) 45%,
     rgba(16, 8, 28, 0.92) 100%
   );
   pointer-events: none;
+}
+
+.gym-settings-pills {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gym-toggle-pill {
+  appearance: none;
+  border: 1.5px solid var(--bronze-light);
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: rgba(20, 12, 34, 0.86);
+  color: var(--cyan-bright);
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink), 0 0 8px rgba(62, 197, 232, 0.25);
+  transition: transform 0.1s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.gym-toggle-pill:active {
+  transform: translateY(1px);
+}
+
+.gym-toggle-pill.is-off {
+  border-color: rgba(201, 155, 59, 0.45);
+  background: rgba(16, 10, 26, 0.78);
+  color: #a899b8;
+  box-shadow: 0 2px 0 var(--ink);
+  opacity: 0.85;
 }
 
 .gym-hero-copy {

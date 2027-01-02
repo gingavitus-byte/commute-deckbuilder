@@ -1,7 +1,7 @@
 // Phase 3 Controller: Arrival-First GPS, Weekly Escalation, Nemesis Memory,
 // Provenance Wardrobe, Parchment Territory Ledger + Full Phase 1/2 Combat & Bloodlines
 
-import { sfx } from './audio.js';
+import { sfx } from './sfx.js';
 import {
   addStolenGold,
   BLOODLINE_LORE,
@@ -389,10 +389,19 @@ function triggerEnrageJuice() {
 }
 
 function syncMuteUI() {
-  dom.muteBtn.setAttribute('aria-pressed', String(sfx.muted));
-  dom.iconSoundOn.classList.toggle('hidden', sfx.muted);
-  dom.iconSoundOff.classList.toggle('hidden', !sfx.muted);
-  dom.muteBtn.classList.toggle('is-off', sfx.muted);
+  const sfxOn = sfx.enabled;
+  dom.muteBtn.setAttribute('aria-pressed', String(!sfxOn));
+  dom.iconSoundOn.classList.toggle('hidden', !sfxOn);
+  dom.iconSoundOff.classList.toggle('hidden', sfxOn);
+  dom.muteBtn.classList.toggle('is-off', !sfxOn);
+
+  const gymSfxBtn = document.getElementById('gym-sfx-toggle');
+  if (gymSfxBtn) {
+    gymSfxBtn.setAttribute('aria-pressed', String(sfxOn));
+    gymSfxBtn.classList.toggle('is-on', sfxOn);
+    gymSfxBtn.classList.toggle('is-off', !sfxOn);
+    gymSfxBtn.textContent = sfxOn ? '🔊 SFX ON' : '🔇 SFX OFF';
+  }
 }
 
 function syncHapticsUI() {
@@ -400,6 +409,14 @@ function syncHapticsUI() {
   dom.iconHapticsOn.classList.toggle('hidden', !haptics.enabled);
   dom.iconHapticsOff.classList.toggle('hidden', haptics.enabled);
   dom.hapticsBtn.classList.toggle('is-off', !haptics.enabled);
+
+  const gymHapticsBtn = document.getElementById('gym-haptics-toggle');
+  if (gymHapticsBtn) {
+    gymHapticsBtn.setAttribute('aria-pressed', String(haptics.enabled));
+    gymHapticsBtn.classList.toggle('is-on', haptics.enabled);
+    gymHapticsBtn.classList.toggle('is-off', !haptics.enabled);
+    gymHapticsBtn.textContent = haptics.enabled ? '📳 HAPTICS ON' : '📴 HAPTICS OFF';
+  }
 }
 
 async function openTrophyCardModal(status = 'active', slainBy = null) {
@@ -1069,6 +1086,24 @@ function renderGymScreen() {
         draggable="false"
       />
       <div class="gym-hero-scrim" aria-hidden="true"></div>
+      <div class="gym-settings-pills" role="group" aria-label="Audio and haptics settings">
+        <button
+          id="gym-sfx-toggle"
+          type="button"
+          class="gym-toggle-pill ${sfx.enabled ? 'is-on' : 'is-off'}"
+          aria-pressed="${String(sfx.enabled)}"
+        >
+          ${sfx.enabled ? '🔊 SFX ON' : '🔇 SFX OFF'}
+        </button>
+        <button
+          id="gym-haptics-toggle"
+          type="button"
+          class="gym-toggle-pill ${haptics.enabled ? 'is-on' : 'is-off'}"
+          aria-pressed="${String(haptics.enabled)}"
+        >
+          ${haptics.enabled ? '📳 HAPTICS ON' : '📴 HAPTICS OFF'}
+        </button>
+      </div>
       <div class="gym-hero-copy">
         <span class="gym-hero-kicker">FOUNDED BY ${BLOODLINE_LORE.patriarch.toUpperCase()}</span>
         <h1 class="gym-hero-title">${BLOODLINE_LORE.gymName}</h1>
@@ -1121,6 +1156,19 @@ function renderGymScreen() {
       <div id="gym-recruit-card-list" class="train-card-list">${recruitCardsHtml}</div>
     </div>
   `;
+
+  document.getElementById('gym-sfx-toggle')?.addEventListener('click', () => {
+    sfx.toggle();
+    syncMuteUI();
+    haptics.tap();
+    if (sfx.enabled) sfx.cardPlay();
+  });
+
+  document.getElementById('gym-haptics-toggle')?.addEventListener('click', () => {
+    haptics.toggle();
+    syncHapticsUI();
+    if (sfx.enabled) sfx.cardPlay();
+  });
 
   document.getElementById('gym-rest-btn')?.addEventListener('click', () => {
     const res = restAtSanctuary(bloodline);
@@ -1440,12 +1488,16 @@ function startCombatWithEnemy(enemyConfig) {
   for (let i = 0; i < state.hand.length; i += 1) {
     sfx.cardDraw(i * 0.05);
   }
+  if ((Array.isArray(state.encounterQueue) && state.encounterQueue.length > 1) || state.enemy?.isOverlord) {
+    sfx.waveAlert();
+    haptics.waveAlert();
+  }
   renderCombatAll();
 }
 
 function triggerWaveAdvanceJuice(waveEvt) {
-  sfx.enrageRoar();
-  haptics.heavyProp();
+  sfx.waveAlert();
+  haptics.waveAlert();
   if (dom.bossArtFrame) {
     retriggerClass(dom.bossArtFrame, 'wave-enter');
   }
@@ -2157,12 +2209,36 @@ function openBloodlineModal() {
 // ============================================================================
 // COMBAT EVENTS & INPUT HANDLERS
 // ============================================================================
+const HEAVY_FINISHER_IDS = new Set([
+  'haymaker',
+  'trolley_charge',
+  'folding_chair',
+  'splintered_chair',
+]);
+
 function handleCardEvents(events) {
   let brokePoise = false;
   let enragedNow = false;
+  let debuffSoundPlayed = false;
+  let hapticPriority = 0;
+  let hapticKind = null;
+
+  const queueHaptic = (priority, kind) => {
+    if (priority > hapticPriority) {
+      hapticPriority = priority;
+      hapticKind = kind;
+    }
+  };
 
   events.forEach((evt) => {
     switch (evt.type) {
+      case 'card_played':
+        sfx.cardPlay();
+        queueHaptic(1, 'cardPlay');
+        if (evt.card?.def?.exhaust) {
+          queueHaptic(3, 'exhaustCard');
+        }
+        break;
       case 'dazzled_cleared':
         sfx.dazzledSparkle();
         spawnFloat(dom.playerFloats, 'CLEARED!', 'block', 0);
@@ -2171,42 +2247,37 @@ function handleCardEvents(events) {
         spawnFloat(dom.enemyFloats, `-${evt.amount} BLK!`, 'block', 34);
         break;
       case 'player_block':
-        sfx.blockClang();
+        sfx.blockGain();
+        queueHaptic(2, 'block');
         spawnFloat(dom.playerFloats, `+${evt.amount} BLOCK`, 'block', 0);
         break;
       case 'bad_knees_crack':
         schedule(() => {
           sfx.kneeCrack();
+          haptics.enemyDamage();
           spawnFloat(dom.playerFloats, '-1 🦴', 'player-dmg', -34);
         }, 70);
         break;
       case 'intent_cancelled':
         if (evt.reason === 'distracted') sfx.distractWhoosh();
         break;
-      case 'enemy_damaged':
-        if (evt.sfxKind === 'chair') {
-          sfx.chairClang();
-          haptics.heavyProp();
+      case 'enemy_damaged': {
+        const isHeavyFinisher =
+          HEAVY_FINISHER_IDS.has(evt.cardId) ||
+          evt.sfxKind === 'chair' ||
+          evt.sfxKind === 'trolley';
+        if (isHeavyFinisher) {
+          sfx.heavyHit();
+          queueHaptic(3, 'heavyFinisher');
           retriggerClass(dom.battleShell, 'shake-heavy');
-        } else if (evt.sfxKind === 'trolley') {
-          sfx.trolleyCrash();
-          haptics.heavyProp();
-          retriggerClass(dom.battleShell, 'shake-heavy');
-        } else if (evt.sfxKind === 'slap') {
+        } else if (evt.sfxKind === 'slap' || evt.cardId === 'slap_of_disrespect') {
           sfx.slapDisrespect();
-          haptics.slapDisrespect();
-          retriggerClass(dom.battleShell, 'shake-light');
-        } else if (evt.sfxKind === 'low_blow') {
-          sfx.lowBlow();
-          haptics.cardPlay();
-          retriggerClass(dom.battleShell, 'shake-heavy');
-        } else if (evt.sfxKind === 'dirty_jab') {
-          sfx.dirtyJab();
-          haptics.cardPlay();
+          debuffSoundPlayed = true;
+          queueHaptic(2, 'slapDisrespect');
           retriggerClass(dom.battleShell, 'shake-light');
         } else {
-          sfx.punchHit(true);
-          haptics.cardPlay();
+          sfx.lightHit();
+          queueHaptic(2, 'lightAttack');
           retriggerClass(dom.battleShell, 'shake-light');
         }
         retriggerClass(dom.enemyHitFlash, 'flash-hit');
@@ -2223,6 +2294,7 @@ function handleCardEvents(events) {
           spawnFloat(dom.enemyFloats, `${evt.blocked} BLK`, 'block', 28);
         }
         break;
+      }
       case 'kebab_blast':
         schedule(() => {
           sfx.kebabFart();
@@ -2235,6 +2307,10 @@ function handleCardEvents(events) {
         }, 140);
         break;
       case 'enemy_debuff': {
+        if (!debuffSoundPlayed) {
+          sfx.statusDebuff();
+          debuffSoundPlayed = true;
+        }
         const labels = {
           off_balance: `+${evt.amount || 1} OFF-BAL!`,
           weak: `+${evt.amount || 1} WEAK!`,
@@ -2255,6 +2331,10 @@ function handleCardEvents(events) {
         spawnFloat(dom.playerFloats, `+${evt.amount}⚡ NEXT TURN`, 'gold', 18);
         break;
       case 'enemy_forced_attack':
+        if (!debuffSoundPlayed) {
+          sfx.statusDebuff();
+          debuffSoundPlayed = true;
+        }
         spawnFloat(dom.enemyFloats, 'FORCED ATK!', 'dmg-boost', 24);
         break;
       case 'card_shuffled_discard':
@@ -2306,6 +2386,8 @@ function handleCardEvents(events) {
     triggerEnrageJuice();
   } else if (brokePoise) {
     triggerPoiseBreakJuice();
+  } else if (hapticKind && typeof haptics[hapticKind] === 'function') {
+    haptics[hapticKind]();
   }
 }
 
@@ -2316,7 +2398,6 @@ function onCardTap(uid) {
 
   if (state.selectedUid === uid) {
     if (canPlayCard(state, card)) {
-      haptics.cardPlay();
       executePlayCard(uid);
     } else {
       state.selectedUid = null;
@@ -2347,6 +2428,7 @@ function onEndTurn() {
   endEvents.forEach((evt) => {
     if (evt.type === 'pre_workout_burn') {
       sfx.kneeCrack();
+      haptics.enemyDamage();
       spawnFloat(dom.playerFloats, `-${evt.amount} PRE-WORKOUT`, 'player-dmg', 0);
     } else if (evt.type === 'defeat') {
       schedule(() => sfx.defeat(), 220);
@@ -2378,7 +2460,7 @@ function onEndTurn() {
           showHeroCallout(evt.text);
           break;
         case 'enemy_flex':
-          sfx.blockClang();
+          sfx.blockGain();
           schedule(() => sfx.dazzledSparkle(), 130);
           spawnFloat(dom.enemyFloats, `+${evt.block} BLK`, 'block', -28);
           if (evt.strengthGain > 0) {
@@ -2390,8 +2472,10 @@ function onEndTurn() {
           retriggerClass(dom.battleShell, evt.hpLost > 0 ? 'shake-heavy' : 'shake-light');
           sfx.enemyHit(evt.blocked > 0);
           if (evt.hpLost > 0) {
-            haptics.unblockedHit();
+            haptics.enemyDamage();
             spawnFloat(dom.playerFloats, `-${evt.hpLost}`, 'player-dmg', -18);
+          } else if (evt.blocked > 0) {
+            haptics.block();
           }
           if (evt.blocked > 0) {
             spawnFloat(dom.playerFloats, `BLK ${evt.blocked}`, 'block', 26);
@@ -2610,7 +2694,8 @@ dom.devForceEncounter.addEventListener('click', () => {
 });
 
 dom.devSpawnFixer?.addEventListener('click', () => {
-  sfx.enrageRoar();
+  sfx.waveAlert();
+  haptics.waveAlert();
   rollArrivalEncounter(world, true, 'rare_fixer');
   gpsToast = `DEV: Forced 5% Rare Syndicate Fixer (Commissioner Sterling + ${world.activeEncounter.guardCount} Guards)!`;
   if (activeScreen === 'combat') {
@@ -2683,7 +2768,6 @@ dom.battleShell.addEventListener('click', () => {
 dom.playSelectedBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   if (state && state.selectedUid) {
-    haptics.cardPlay();
     executePlayCard(state.selectedUid);
   }
 });

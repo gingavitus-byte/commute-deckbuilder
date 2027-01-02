@@ -1,5 +1,5 @@
-// Phase 4: Tactile Mobile Haptics (Web Vibration API)
-// Gracefully ignored on unsupported desktop/iOS browsers; persisted in localStorage.
+// Android Mobile Haptics Engine (Web Vibration API — guarded safe no-op on unsupported browsers)
+// Persisted in localStorage (defaults to enabled: true).
 
 const HAPTICS_STORAGE_KEY = 'flex_bloodline_haptics_enabled';
 
@@ -40,39 +40,63 @@ class HapticsEngine {
   _pulse(pattern) {
     if (!this.enabled || !this.supported) return false;
     try {
-      return navigator.vibrate(pattern);
+      return Boolean(navigator.vibrate?.(pattern));
     } catch {
       return false;
     }
   }
 
-  // Card play / UI tap: crisp 12ms pulse
+  // Card tap / play: [10]
   tap() {
-    return this._pulse(12);
+    return this._pulse([10]);
   }
 
   cardPlay() {
-    return this._pulse(12);
+    return this._pulse([10]);
   }
 
-  // Folding Chair / Trolley Charge impact: heavy [30, 20, 40]
-  heavyProp() {
-    return this._pulse([30, 20, 40]);
+  // Light attack / Block: [20]
+  lightAttack() {
+    return this._pulse([20]);
   }
 
-  // Slap of Disrespect: sharp double-snap [15, 25, 15]
+  block() {
+    return this._pulse([20]);
+  }
+
   slapDisrespect() {
-    return this._pulse([15, 25, 15]);
+    return this._pulse([20]);
   }
 
-  // Poise Break Shatter: booming [50, 30, 80]
+  // Heavy finisher / Exhaust card: [45, 25, 60]
+  heavyFinisher() {
+    return this._pulse([45, 25, 60]);
+  }
+
+  exhaustCard() {
+    return this._pulse([45, 25, 60]);
+  }
+
+  heavyProp() {
+    return this._pulse([45, 25, 60]);
+  }
+
   poiseBreak() {
-    return this._pulse([50, 30, 80]);
+    return this._pulse([45, 25, 60]);
   }
 
-  // Taking unblocked HP damage: rough [40, 20, 40]
+  // Wave transition / Boss step-in: [30, 40, 30]
+  waveAlert() {
+    return this._pulse([30, 40, 30]);
+  }
+
+  // Taking enemy damage: [50]
+  enemyDamage() {
+    return this._pulse([50]);
+  }
+
   unblockedHit() {
-    return this._pulse([40, 20, 40]);
+    return this._pulse([50]);
   }
 }
 
